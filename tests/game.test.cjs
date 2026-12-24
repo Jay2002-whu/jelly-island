@@ -19,8 +19,32 @@ function game() {
   run('draw=()=>{};say=()=>{};burst=n=>g[n]=0;show=()=>{};notify=()=>{};start()');
   return run;
 }
-test('offline single file',()=>{
+test('offline single file with embedded favicon',()=>{
   assert.doesNotMatch(html, /<script[^>]+src=|<link[^>]+href="https:|<img[^>]+src="https:/i);
+  assert.match(html, /<link rel="icon" href="data:image\/svg\+xml,/);
+});
+test('rejected drop clears dragging state and touch-aimed blast does not double-fire click',()=>{
+  const r=game();
+  let cleared=false;
+  globalThis._tmp=null;
+  r("cells.forEach((e,i)=>e.getBoundingClientRect=()=>({left:i*40,x:0,y:0,width:40,height:40}));tray.getBoundingClientRect=()=>({top:340,height:80});board.dataset={}");
+  const clearedCheck=r(`
+    let removed=false;
+    tray.querySelectorAll=()=>[{classList:{remove(c){if(c==='dragging')removed=true}}}];
+    pick=0;drag={id:1,moved:true};
+    tray.onpointerup({pointerId:1,clientX:0,clientY:0,pointerType:'mouse'});
+    removed && g[0]===1
+  `);
+  assert.equal(clearedCheck,true);
+  const blastCheck=r(`
+    stars=4;bomb=true;
+    board.onpointerdown({pointerType:'touch',pointerId:7,clientX:20,clientY:20});
+    board.onpointerup({pointerType:'touch',pointerId:7,clientX:20,clientY:20});
+    const afterTouch=stars===0 && board.dataset.skip==='1';
+    board.onclick({clientX:20,clientY:20});
+    afterTouch && !board.dataset.skip
+  `);
+  assert.equal(blastCheck,true);
 });
 test('no overlap or wrapping',()=>{
   const r=game();

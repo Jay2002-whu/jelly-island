@@ -9,7 +9,7 @@ for(let page=1;page<=5;page++){
   if(!res.ok)throw Error('Issue list HTTP '+res.status);
   const items=await res.json();
   for(const i of items){
-    if(i.pull_request||i.title!=='Jelly Daily v2 '+day||!i.created_at.startsWith(day)||!i.body||i.body.length>180)continue;
+    if(!i.user?.login||i.pull_request||i.title!=='Jelly Daily v2 '+day||!i.created_at.startsWith(day)||!i.body||i.body.length>180)continue;
     let actions;
     try{actions=JSON.parse(i.body)}catch{continue}
     if(!Array.isArray(actions)||actions.length<20||actions.length>27||!actions.every(n=>Number.isInteger(n)&&n>=0&&n<196))continue;

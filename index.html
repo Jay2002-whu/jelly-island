@@ -22,7 +22,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
-<html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#96dfed"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><title>果冻方块岛</title>
+<html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#96dfed"><link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22><rect x=%226%22 y=%2214%22 width=%2252%22 height=%2244%22 rx=%2216%22 fill=%22%23ff8396%22/><path d=%22M28 15Q20 3 32 10Q41 1 41 14Z%22 fill=%22%2351b78e%22/><circle cx=%2223%22 cy=%2235%22 r=%223.6%22 fill=%22%23374455%22/><circle cx=%2241%22 cy=%2235%22 r=%223.6%22 fill=%22%23374455%22/><path d=%22M28 41q4 5 8 0%22 stroke=%22%23374455%22 stroke-width=%223.2%22 fill=%22none%22 stroke-linecap=%22round%22/></svg>"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><title>果冻方块岛</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;min-height:100svh;display:grid;place-items:center;background:linear-gradient(#8edcee,#d4f6ef 62%,#fff5bc);color:#284c57;font:bold 15px system-ui,"Microsoft Yahei";overflow-x:hidden}
@@ -84,6 +84,7 @@ dialog a{color:#006464}
 #board i.ghost{opacity:.68}
 #board i.blast{outline:2px solid orange;outline-offset:-2px}
 @media(max-height:760px){main{padding:5px 0}nav,.tools{margin:6px 0}#hint{margin-top:7px}#tray{margin:11px 0 8px}header button{height:32px;width:32px}section b{font-size:21px}#progress{min-height:24px;padding:2px 6px}}
+@media(max-height:660px){main{width:min(93vw,calc(100svh - 332px),440px);min-width:min(268px,94vw);padding:3px 0}nav,.tools{margin:4px 0}#tray{margin:7px 0 5px}.slot{height:62px}footer button{padding:7px 12px}#hint{margin-top:4px;font-size:13px}}
 @media(max-width:360px){footer button{padding:8px;font-size:13px}}
 @media(prefers-reduced-motion:reduce){#pop{display:none}}
 </style>
@@ -150,10 +151,11 @@ function skin(){
 }
 const awards=['初次消行','双线同消','三连击','星星爆破','突破千分','每日完赛','初次通关','群岛征服者'];
 function notify(text,ms=2100){
- if(typeof document.body?.appendChild!=='function')return;
+ const host=modal?.open?modal:document.body;
+ if(typeof host?.appendChild!=='function')return;
  const toast=document.createElement('aside');
  toast.textContent=text;
- document.body.appendChild(toast);setTimeout(()=>toast.remove(),ms);
+ host.appendChild(toast);setTimeout(()=>toast.remove(),ms);
 }
 function award(i){
  if(profile.awards.includes(i))return;
@@ -274,7 +276,8 @@ function finish(forceEnd=false){
   award(5);
   if(day===today()&&(!profile.daily||profile.daily.day!==day||score>profile.daily.score))profile.daily={day,score,trace:trace.slice()};
   persist();
-  show('今日挑战完成',score+' 分 · '+day,'查看全球榜',ranking,'再次挑战',start,'复制战报',copyReport);
+  const bestNote=profile.daily?.day===day&&profile.daily.score>score?'（今日最佳 '+profile.daily.score+' 分）':'';
+  show('今日挑战完成',score+' 分'+bestNote+' · '+day,'查看全球榜',ranking,'再次挑战',start,'复制战报',copyReport);
  }else show('本局得分 '+score,stuck?'没有可放置的方块了':'步数用完了，目标 '+goals[level()-1]+' 分','再来一局',start,used?'':'撤回一步',undo);
 }
 // Verify public replays from scratch. Never read a claimed score or render remote HTML.
@@ -332,8 +335,8 @@ async function ranking(){
    for(const item of rows){
     if(!list.isConnected)return;
     if(item.title!==title||item.pull_request||!item.created_at.startsWith(d)||!item.body||item.body.length>180)continue;
+    const name=item.user?.login;if(!name)continue;
     let value;try{value=verify(d,JSON.parse(item.body))}catch{continue}
-    const name=item.user.login;
     if(value>0)scores.set(name,Math.max(value,scores.get(name)||0));
     await new Promise(resolve=>setTimeout(resolve,0));
    }
@@ -477,7 +480,7 @@ if(n<0||over)return grid();
 if(daily()&&day!==today()){start();say('已更新今日挑战');return}
 let p=hand[pick];
 if(!bomb&&(!p||!fit(p,n))){grid();$('hint').textContent=p?'这里放不下，换个位置试试':'先选下方的方块';return}
-if(bomb&&!area(n).some(i=>g[i]))return grid();
+if(bomb&&!area(n).some(i=>g[i])){grid();$('hint').textContent='这片 3 × 3 区域没有果冻，换个位置试试';return}
 last={g:g.slice(),hand:hand.slice(),stars,score,combo,seed,steps,trace:trace.slice()};
 if(daily())trace.push((bomb?3:pick)*49+n);
 if(bomb){award(3);feedback(4)}else steps++;
@@ -552,9 +555,15 @@ if(!drag||drag.id!==e.pointerId)return;
 if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5){drag.moved=true;tray.children[pick]?.classList.add('dragging')}
 if(drag.moved){showFloat(e);preview(locate(e))}
 };
-tray.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;let n=locate(e),ok=drag.moved;drag=null;hideFloat();if(ok&&n>=0)move(n);else{grid();draw()}};
+tray.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;let n=locate(e),ok=drag.moved;drag=null;hideFloat();tray.querySelectorAll?.('.dragging')?.forEach?.(el=>el.classList.remove('dragging'));if(ok&&n>=0)move(n);else{grid();draw()}};
 tray.onpointercancel=()=>{drag=null;hideFloat();grid();draw()};
-board.onpointermove=e=>preview(locate(e));board.onpointerleave=()=>preview(-1);board.onclick=e=>{if(!drag)move(locate(e))};
+let boardTouch=0;
+board.onpointerdown=e=>{if(e.pointerType==='touch'&&!drag&&(bomb||pick!==null)){boardTouch=e.pointerId;preview(locate(e))}};
+board.onpointermove=e=>preview(locate(e));
+board.onpointerup=e=>{if(e.pointerType==='touch'&&boardTouch===e.pointerId){boardTouch=0;const n=locate(e);if(n>=0){board.dataset.skip='1';move(n)}}};
+board.onpointercancel=()=>{boardTouch=0;preview(-1)};
+board.onpointerleave=()=>preview(-1);
+board.onclick=e=>{if(board.dataset.skip){delete board.dataset.skip;return}if(!drag)move(locate(e))};
 $('power').onclick=()=>{if(drag||over)return;if(stars<4){$('hint').textContent='每消一行或一列得一星，还差 '+(4-stars)+' 星';return}bomb=!bomb;pick=null;draw()};
 function undo(){if(drag||!last||used)return;({g,hand,stars,score,combo,steps=0,seed=0,trace=[]}=last);used=true;bomb=over=false;passed=Boolean(level()&&score>=goals[level()-1]);pick=null;last=null;draw();save()}
 $('undo').onclick=undo;
@@ -589,7 +598,7 @@ $('modes').onclick=e=>{const m=e.target.dataset.mode;if(m==='levels')levels();el
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e});
 window.addEventListener('keydown',onKey);
 if(location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
-if(location.protocol==='file:')document.querySelectorAll('link').forEach(e=>e.remove());
+if(location.protocol==='file:')document.querySelectorAll('link:not([rel=icon])').forEach(e=>e.remove());
 skin();
 $('reset').onclick=()=>over?start():show('重新开始？','本局进度会清空，最高分保留。','重新开始',start,'继续玩');
 window.onresize=draw;
