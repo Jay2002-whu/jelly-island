@@ -216,10 +216,15 @@ function switchTo(m){
  if(m==='classic')try{best=Math.max(best,Number(localStorage.jellyBest)||0)}catch{}
  restore();
 }
+function syncToasts(){
+ const from=modal?.open?'body>aside':'#modal>aside',to=modal?.open?modal:document.body;
+ document.querySelectorAll?.(from)?.forEach?.(el=>to?.appendChild?.(el));
+}
 function panel(title,body){
  modal.innerHTML='<button class="close" aria-label="关闭">×</button><h2>'+title+'</h2>'+body;
  modal.firstChild.onclick=()=>modal.close();
  if(!modal.open)modal.showModal();
+ syncToasts();
 }
 function levels(){
  panel('群岛闯关','<p>每关 22 步，达标即解锁下一关，仍可用完剩余步数冲击本关纪录。爆破不耗步数。</p><div class="levels">'+goals.map((goal,i)=>'<button data-n="'+(i+1)+'" '+(i>profile.wins?'disabled':'')+' class="'+(level()===i+1?'on':'')+'">'+(i<profile.wins?'✓ ':i>profile.wins?'🔒':'')+(i+1)+'<small>'+goal+' 分</small></button>').join('')+'</div>');
@@ -472,9 +477,9 @@ if(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)'
 const cell=cells[n],clone=cell.cloneNode(false);
 paint(clone,g[n]);clone.style.cssText+=';position:absolute;pointer-events:none;z-index:3;left:'+cell.offsetLeft+'px;top:'+cell.offsetTop+'px;width:'+cell.offsetWidth+'px;height:'+cell.offsetHeight+'px';
 board.appendChild(clone);
-clone.animate([{transform:'scale(1)'},{transform:'scale(1.12)',filter:'brightness(1.6)'},{transform:'scale(.1) rotate(16deg)',opacity:0}],{duration:260,delay:n%7*18,fill:'both'}).onfinish=()=>clone.remove();
+const cAnim=clone.animate([{transform:'scale(1)'},{transform:'scale(1.12)',filter:'brightness(1.6)'},{transform:'scale(.1) rotate(16deg)',opacity:0}],{duration:260,delay:n%7*18,fill:'both'});cAnim.onfinish=cAnim.oncancel=()=>clone.remove();
 
-let r=cells[n].getBoundingClientRect();for(let j=0;j<5;j++){let a=document.body.appendChild(document.createElement('div'));a.className='spark';a.style.cssText='left:'+(r.x+r.width/2)+'px;top:'+(r.y+r.height/2)+'px;background:'+colors[g[n]];a.animate([{},{transform:'translate('+(Math.random()*130-65)+'px,'+(Math.random()*130-65)+'px) rotate(180deg)',opacity:0}],550).onfinish=()=>a.remove()}g[n]=0}
+let r=cells[n].getBoundingClientRect();for(let j=0;j<5;j++){let a=document.body.appendChild(document.createElement('div'));a.className='spark';a.style.cssText='left:'+(r.x+r.width/2)+'px;top:'+(r.y+r.height/2)+'px;background:'+colors[g[n]];const sAnim=a.animate([{},{transform:'translate('+(Math.random()*130-65)+'px,'+(Math.random()*130-65)+'px) rotate(180deg)',opacity:0}],550);sAnim.onfinish=sAnim.oncancel=()=>a.remove()}g[n]=0}
 function move(n){
 if(n<0||over)return grid();
 if(daily()&&day!==today()){start();say('已更新今日挑战');return}
@@ -557,13 +562,13 @@ if(drag.moved){showFloat(e);preview(locate(e))}
 };
 tray.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;let n=locate(e),ok=drag.moved;drag=null;hideFloat();tray.querySelectorAll?.('.dragging')?.forEach?.(el=>el.classList.remove('dragging'));if(ok&&n>=0)move(n);else{grid();draw()}};
 tray.onpointercancel=()=>{drag=null;hideFloat();grid();draw()};
-let boardTouch=0;
-board.onpointerdown=e=>{if(e.pointerType==='touch'&&!drag&&(bomb||pick!==null)){boardTouch=e.pointerId;preview(locate(e))}};
+let boardTouch=0,skipClick=0;
+board.onpointerdown=e=>{if(e.pointerType==='touch'&&!drag&&(bomb||pick!==null)){boardTouch=e.pointerId;board.setPointerCapture?.(e.pointerId);preview(locate(e))}};
 board.onpointermove=e=>preview(locate(e));
-board.onpointerup=e=>{if(e.pointerType==='touch'&&boardTouch===e.pointerId){boardTouch=0;const n=locate(e);if(n>=0){board.dataset.skip='1';move(n)}}};
+board.onpointerup=e=>{if(e.pointerType==='touch'&&boardTouch===e.pointerId){boardTouch=0;const n=locate(e);if(n>=0){skipClick=Date.now()+350;move(n)}else preview(-1)}};
 board.onpointercancel=()=>{boardTouch=0;preview(-1)};
 board.onpointerleave=()=>preview(-1);
-board.onclick=e=>{if(board.dataset.skip){delete board.dataset.skip;return}if(!drag)move(locate(e))};
+board.onclick=e=>{if(Date.now()<skipClick){skipClick=0;return}if(!drag)move(locate(e))};
 $('power').onclick=()=>{if(drag||over)return;if(stars<4){$('hint').textContent='每消一行或一列得一星，还差 '+(4-stars)+' 星';return}bomb=!bomb;pick=null;draw()};
 function undo(){if(drag||!last||used)return;({g,hand,stars,score,combo,steps=0,seed=0,trace=[]}=last);used=true;bomb=over=false;passed=Boolean(level()&&score>=goals[level()-1]);pick=null;last=null;draw();save()}
 $('undo').onclick=undo;
@@ -574,6 +579,7 @@ function show(title,info,yes,fn,no='',back=()=>{},extra='',extraFn=()=>{}){
  if(no)modal.querySelector('[data-act=no]').onclick=()=>{modal.close();back()};
  if(extra)modal.querySelector('[data-act=extra]').onclick=extraFn;
  if(!modal.open)modal.showModal();
+ syncToasts();
 }
 function onKey(e){
  if(modal.open||drag||e.altKey)return;
@@ -591,6 +597,7 @@ function onKey(e){
 }
 function initUI(){
 $('help').onclick=settings;
+modal.onclose=syncToasts;
 $('options').onclick=settings;
 $('rank').onclick=ranking;
 $('prizes').onclick=collection;
