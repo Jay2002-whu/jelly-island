@@ -7,14 +7,16 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const source = html.split('<script>')[1].split('</script>')[0];
 function game() {
-  const element = () => ({style:{}, appendChild:element});
+  const element = () => ({style:{}, classList:{add(){},remove(){}}, appendChild:element, querySelector:element, querySelectorAll:()=>[]});
   const context = vm.createContext({
-    Date:class extends Date {constructor(){super("2026-12-24T10:00:00Z")}},document:{getElementById:element,createElement:element},window:{},
+    Date:class extends Date {constructor(){super("2026-12-24T10:00:00Z")}},
+    document:{getElementById:element,createElement:element,body:{style:{},appendChild:element}},
+    window:{addEventListener(){}},
     localStorage:{getItem(k){return this[k]},setItem(k,v){this[k]=v},removeItem(k){delete this[k]}}
   });
   const run = code => vm.runInContext(code, context);
   run(source);
-  run('draw=()=>{};say=()=>{};burst=n=>g[n]=0;show=()=>{};start()');
+  run('draw=()=>{};say=()=>{};burst=n=>g[n]=0;show=()=>{};notify=()=>{};start()');
   return run;
 }
 test('offline single file',()=>{
@@ -67,11 +69,18 @@ test('search allows line clearing between moves and preserves board',()=>{
   assert.equal(r("playable(g,[make('012',1),make('0',2),make('07e',3)])"),true);
   assert.equal(r("before===g.join('')"),true);
 });
-test('touch drag reaches last row and rejects drops outside board',()=>{
+test('touch drag lifts above finger to reach last row and rejects drops outside board',()=>{
   const r=game();
   r("cells.forEach((e,i)=>e.getBoundingClientRect=()=>({left:i*40,x:0,y:0,width:40,height:40}));drag={moved:true};pick=0");
-  assert.equal(r("locate({clientX:100,clientY:260,pointerType:'touch'})"),43);
-  assert.equal(r("locate({clientX:100,clientY:309,pointerType:'touch'})"),-1);
+  assert.equal(r("locate({clientX:100,clientY:260,pointerType:'mouse'})"),43);
+  assert.equal(r("locate({clientX:100,clientY:324,pointerType:'touch'})"),43);
+  assert.equal(r("locate({clientX:100,clientY:373,pointerType:'touch'})"),-1);
+});
+test('tap anchor snaps 178 corner piece when top-left cell is occupied',()=>{
+  const r=game();
+  r("g.fill(0);g[38]=2;hand=[make('178',3),null,null];pick=0;drag=null");
+  assert.equal(r("snapAnchor(39)"),38);
+  assert.equal(r("fit(hand[0],snapAnchor(39))"),true);
 });
 test('restore rejects broken saves and retains valid legacy pieces',()=>{
   const r=game();
@@ -90,7 +99,7 @@ test('mode saves are independent; undo restores RNG and trace',()=>{
  assert.equal(r('pick=2;move(2);JSON.stringify(hand)===expected'),true);
  assert.equal(r("mode='classic';restore();score"),65);
 });
-test('daily final scores are reproducible and bad actions rejected',()=>{
+test('daily final scores are reproducible, board stays visible on ranking, and summary formats cleanly',()=>{
  const r=game();
  const result=r(`
  mode='daily';start();
@@ -106,27 +115,35 @@ test('daily final scores are reproducible and bad actions rejected',()=>{
    }
    pick=selected[0];move(selected[1]);
  }
- steps===20&&over&&verify(day,trace)===score&&profile.daily.score===score
+ steps===20&&over&&verify(day,trace)===score&&profile.daily.score===score&&dailySummary().includes(String(score))
  `);
  assert.ok(result);
  assert.equal(r('verify(day,[196,...trace])'),-1);
  assert.equal(r('verify(day,trace.slice(1))'),-1);
 });
-test('level completion unlocks next level',()=>{
+test('level completion unlocks next level immediately while allowing remaining steps',()=>{
  const r=game();
  assert.equal(r("mode='1';start();score=300;finish();profile.wins"),1);
+ assert.equal(r("over"),false);
+ assert.equal(r("finish(true);over"),true);
 });
 test('install manifest references real assets',()=>{
  const manifest=JSON.parse(fs.readFileSync(path.join(__dirname,'../manifest.webmanifest')));
  for(const icon of manifest.icons)assert.equal(fs.readFileSync(path.join(__dirname,'..',icon.src)).readUInt32BE(16),parseInt(icon.sizes));
 });
-test('PWA precache includes the full offline UI, not external requests',async()=>{
- const handlers={},requests=[];
- const context={URL,Request,self:{registration:{scope:'https://example.org/jelly-island/'},addEventListener:(n,f)=>handlers[n]=f,skipWaiting:async()=>{}},
- caches:{open:async()=>({addAll:async list=>requests.push(...list)})}};
+test('PWA precache serves stale-while-revalidate and skips external API requests',async()=>{
+ const handlers={},requests=[],store=new Map();
+ const context={URL,Request,Response:{error:()=>({ok:false,status:503})},
+ fetch:async()=>({ok:false,status:503}),
+ self:{registration:{scope:'https://example.org/jelly-island/'},addEventListener:(n,f)=>handlers[n]=f,skipWaiting:async()=>{}},
+ caches:{open:async()=>({addAll:async list=>requests.push(...list),match:async u=>store.get(u),put:async(u,v)=>store.set(u,v)})}};
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),context);
  await handlers.install({waitUntil:p=>p});
  assert.equal(requests.length,5);
  for(const r of requests)assert.ok(fs.existsSync(path.join(__dirname,'..',new URL(r.url).pathname.slice('/jelly-island/'.length))));
+ store.set('https://example.org/jelly-island/index.html',{ok:true,cached:true});
+ let served;
+ handlers.fetch({request:new Request('https://example.org/jelly-island/index.html'),waitUntil(){},respondWith:p=>{served=p}});
+ assert.equal((await served).cached,true);
  handlers.fetch({request:new Request('https://api.github.com/'),respondWith:()=>assert.fail('remote API should not be cached')});
 });
