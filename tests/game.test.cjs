@@ -37,14 +37,32 @@ test('rejected drop clears dragging state and touch-aimed blast does not double-
   `);
   assert.equal(clearedCheck,true);
   const blastCheck=r(`
+    let now=1000;Date.now=()=>now;
     stars=4;bomb=true;
     board.onpointerdown({pointerType:'touch',pointerId:7,clientX:20,clientY:20});
     board.onpointerup({pointerType:'touch',pointerId:7,clientX:20,clientY:20});
-    const afterTouch=stars===0 && board.dataset.skip==='1';
-    board.onclick({clientX:20,clientY:20});
-    afterTouch && !board.dataset.skip
+    const immediateGuard=stars===0 && skipClick===1350;
+    // Simulate a touch-slide where browser emitted NO synthetic click; 400ms later, a mouse click must NOT be swallowed (places 3-cell piece = 15 pts)!
+    now=1400;pick=0;
+    board.onclick({clientX:100,clientY:20});
+    immediateGuard && score===15
   `);
   assert.equal(blastCheck,true);
+});
+test('toasts migrate into open modal top-layer and back on close',()=>{
+  const r=game();
+  const ok=r(`
+    const toast={moved:0};
+    let inBody=[toast],inModal=[];
+    document.querySelectorAll=sel=>sel==='body>aside'?inBody:inModal;
+    modal.appendChild=el=>{inBody=[];inModal=[el];el.moved++};
+    document.body.appendChild=el=>{inModal=[];inBody=[el];el.moved++};
+    modal.open=true;syncToasts();
+    const step1=inModal.length===1&&toast.moved===1;
+    modal.open=false;syncToasts();
+    step1&&inBody.length===1&&toast.moved===2
+  `);
+  assert.equal(ok,true);
 });
 test('no overlap or wrapping',()=>{
   const r=game();

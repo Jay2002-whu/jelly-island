@@ -1,5 +1,5 @@
 const prefix='jelly-island-cache-';
-const cacheName=prefix+'2.1.2';
+const cacheName=prefix+'2.1.3';
 const local=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(cacheName);
@@ -13,14 +13,14 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
 // Stale-while-revalidate for local shell assets: instant launch on flaky networks, with background refresh.
 self.addEventListener('fetch',e=>{
  const target=new URL(e.request.url);
- target.search='';
+ target.search='';target.hash='';
  if(e.request.method!=='GET'||!local.some(p=>new URL(p,self.registration.scope).href===target.href))return;
  e.respondWith((async()=>{
   const cache=await caches.open(cacheName);
   const cached=await cache.match(target.href);
   const refresh=(async()=>{
    try{
-    const response=await fetch(e.request);
+    const response=await fetch(new Request(target.href,{cache:'no-cache'}));
     if(response.ok){await cache.put(target.href,response.clone());return response}
    }catch{}
    return null;
