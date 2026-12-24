@@ -1,0 +1,174 @@
+<!doctype html>
+<!--
+MIT License
+
+Copyright (c) 2026 Jay2002-whu
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>果冻方块岛</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:linear-gradient(#8edcee,#d4f6ef 62%,#fff5bc);color:#284c57;font:bold 15px system-ui,"Microsoft Yahei";overflow-x:hidden}
+svg.scene{position:fixed;width:100%;height:100%;inset:0;z-index:-1}
+main{width:min(93vw,55svh,455px);min-width:min(310px,94vw);padding:14px 0;text-align:center}
+header,section,footer{display:flex;align-items:center;justify-content:space-between}
+h1{font-size:clamp(23px,4svh,34px);margin:0;letter-spacing:1px;color:#215367;text-shadow:0 3px white;font-weight:1000}
+button{cursor:pointer;border:0;font:inherit;color:inherit;background:#fffdf1;box-shadow:0 4px #a3c9bb;border-radius:18px;padding:9px 15px}
+button:active{transform:translateY(2px);box-shadow:none}
+header button{width:39px;height:39px;border-radius:50%;padding:0;font-size:22px;margin-left:6px}
+section{margin:16px 0 10px;padding:0 6px}
+b{font:900 25px system-ui;margin-left:6px;vertical-align:middle}
+#board{display:grid;grid-template-columns:repeat(7,1fr);gap:1%;aspect-ratio:1;background:#fffdf0;border:9px solid #fffdf0;border-radius:6%;box-shadow:0 6px #96c7bb,0 12px 22px #246e7940;touch-action:none;cursor:pointer;position:relative}
+i{display:block;border-radius:25%;background:#dcece6;box-shadow:inset 0 3px #bad6d366;position:relative}
+.c{background:linear-gradient(#ffffff38,transparent 57%),var(--c);box-shadow:inset 0 -5px #43205227,inset 0 3px #ffffff60,inset 0 0 0 1px #0001}
+.c:before{content:"";position:absolute;top:12%;left:14%;background:#fff9;width:26%;height:12%;border-radius:100%;transform:rotate(-24deg)}
+.face:after{content:"•ᴗ•";font:900 clamp(11px,2svh,17px) Arial;color:#47364c;position:absolute;inset:0;display:grid;place-items:center}
+#tray{display:flex;justify-content:space-between;margin:18px 0 13px;touch-action:none}
+.slot{width:31%;height:clamp(76px,12svh,106px);display:grid;place-items:center;border-radius:20px;background:#ffffff73;padding:0;box-shadow:0 3px #82ac9c45}
+.slot:empty{background:#fff3;box-shadow:none;cursor:default}
+.on{outline:3px solid #238c88;background:#fffef1}
+.shape{display:grid;gap:2px;pointer-events:none}
+.shape i{box-shadow:inset 0 -3px #43205227,inset 0 2px #fff6}
+#hint{font-size:14px;margin:13px 0 0;min-height:21px}
+footer button{font-size:14px}
+#power{color:#86521a;background:#fff7cb;box-shadow:0 4px #e8bc68}
+#power span{color:#ffae00;font-size:18px;letter-spacing:2px}
+dialog{border:0;border-radius:26px;background:ivory;color:inherit;max-width:min(88vw,340px);line-height:1.8;padding:23px;text-align:center}
+dialog::backdrop{background:#20434c80;backdrop-filter:blur(4px)}
+dialog button{margin:8px;background:#96ead0}
+#pop{position:fixed;left:50%;top:40%;font-size:30px;font-weight:1000;color:white;text-shadow:0 3px 0 #2a7974,0 0 10px #255962;pointer-events:none;white-space:nowrap;opacity:0}
+.spark{position:fixed;width:10px;height:10px;border-radius:4px;pointer-events:none}
+</style>
+<svg class="scene" viewBox="0 0 1200 850" preserveAspectRatio="xMidYMax slice">
+<defs><g id="cloud" fill="white"><rect width="202" height="56" rx="28"/><circle cx="65" cy="0" r="41"/><circle cx="122" cy="-12" r="54"/></g>
+<g id="bud"><path d="M0 0Q-35-41 0-23Q26-52 24-26Z" fill="#51b78e"/><rect x="-58" y="-5" width="116" height="102" rx="40" fill="currentColor"/><ellipse cx="-30" cy="13" rx="14" ry="6" fill="#fff9" transform="rotate(-24)"/><g fill="#374455"><circle cx="-19" cy="44" r="5"/><circle cx="19" cy="44" r="5"/></g><path d="M-7 49q7 11 14 0" stroke="#374455" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M-35 56h9m52 0h9" stroke="#ed7784" stroke-width="7" stroke-linecap="round"/></g></defs>
+<circle cx="977" cy="157" r="79" fill="#fff1a9" stroke="#ffffff42" stroke-width="17"/>
+<g opacity=".79"><use href="#cloud" x="61" y="191"/><use href="#cloud" x="985" y="215"/><use href="#cloud" transform="translate(270 365) scale(.6)"/></g>
+<path fill="#a3e5cf" d="M0 530Q180 297 390 631L790 646Q1040 320 1200 488V850H0"/>
+<path fill="#72d3bb" d="M0 572Q210 471 413 729H812Q1070 550 1200 563V850H0"/>
+<use href="#bud" transform="translate(202 590) rotate(-10)" color="#ff96aa"/><use href="#bud" transform="translate(1008 639) rotate(9) scale(.85)" color="#ffd568"/>
+<path fill="#d0ef99" d="M0 687Q150 610 385 710T850 742Q1100 640 1200 676V850H0"/>
+<path fill="#a8df92" d="M0 764Q211 669 493 822Q950 704 1200 761V850H0"/>
+<path stroke="#fff8bd" stroke-width="11" stroke-linecap="round" d="M77 718l-7-12m24 10 6-13m1000 42-5-13m20 12 7-12"/>
+</svg>
+<main>
+<header><h1>果冻方块岛</h1><div><button id="help" aria-label="玩法">?</button><button id="reset" aria-label="重新开始">↻</button></div></header>
+<section><div>得分 <b id="score">0</b></div><div>🏆 最高 <b id="best">0</b></div></section>
+<div id="board"></div><div id="tray"></div>
+<footer><button id="power">星星爆破 <span></span></button><button id="undo">↶ 撤回一次</button></footer>
+<div id="hint"></div></main><div id="pop"></div><dialog id="modal"></dialog>
+<script>
+const $=s=>document.getElementById(s),board=$('board'),tray=$('tray'),modal=$('modal'),colors=['','#ff8396','#59d6b1','#ffce54','#9d92fa','#63baff'];
+let g,hand,score,stars,combo,pick,drag,last,used,bomb,best=0,over;
+try{best=+localStorage.jellyBest||0}catch{}
+const shapes=['0','01','07','012','07e','0178','017','018','078','178','0128','0789','017e','0189','0178ef','012789','01278','012e7','0129'];
+const make=(s,c)=>({a:[...s].map(x=>parseInt(x,16)),c});
+const cells=Array.from({length:49},()=>board.appendChild(document.createElement('i')));
+function start(){
+g='1200035100023500000200000000400000044100335520033'.split('').map(Number);
+hand=[make('012',2),make('0178',4),make('07e',1)];score=combo=0;stars=1;used=bomb=over=false;pick=last=drag=null;draw();save()}
+function fit(p,n){return n>=0&&p.a.every(v=>n%7+v%7<7&&n+v<49&&!g[n+v])}
+function can(p){return p&&g.some((_,n)=>fit(p,n))}
+function paint(el,c,face=false){el.className=c?'c'+(face?' face':''):'';el.style.cssText=c?'--c:'+colors[c]:''}
+function grid(){cells.forEach((e,n)=>paint(e,g[n],(n*13+3)%9<2))}
+// Keep the last playable turn on this device. Storage may be disabled on file URLs.
+const saveKey='jelly-island-v1';
+function save(){
+  try {
+    if(over) localStorage.removeItem(saveKey);
+    else localStorage.setItem(saveKey,JSON.stringify({g,hand,stars,score,combo,last,used}));
+  } catch {}
+}
+function restore(){
+  try {
+    const state=JSON.parse(localStorage.getItem(saveKey));
+    if(!state || state.g.length!==49 || state.hand.length!==3) return start();
+    ({g,hand,stars,score,combo,last,used}=state);
+    bomb=over=false;
+    pick=drag=null;
+    draw();
+  } catch { start() }
+}
+function draw(){
+grid();tray.innerHTML='';
+hand.forEach((p,k)=>{
+let btn=tray.appendChild(document.createElement('button'));btn.className='slot'+(pick===k?' on':'');btn.dataset.k=k;btn.disabled=!p;if(!p)return;
+if(!can(p))btn.style.opacity='.4';
+let shape=btn.appendChild(document.createElement('div'));shape.className='shape';
+let u=Math.min(26,Math.floor((btn.clientHeight-14)/3));
+shape.style.gridTemplateColumns='repeat('+(1+Math.max(...p.a.map(v=>v%7)))+','+u+'px)';
+p.a.forEach(v=>{let el=shape.appendChild(document.createElement('i'));paint(el,p.c);el.style.gridArea=(1+Math.floor(v/7))+' / '+(1+v%7);el.style.height=u+'px'})
+});
+$('best').textContent=best;$('score').textContent=score;
+$('power').className=bomb?'on':'';$('power').firstElementChild.textContent='★'.repeat(stars)+'☆'.repeat(4-stars);
+$('undo').disabled=used||!last;$('undo').style.opacity=used||!last ? .52 : 1;
+$('hint').textContent=bomb?'点一下棋盘，炸开周围 3 × 3 格':!hand.some(can)?'方块放不下了，试试星星爆破！':pick!=null?'点击棋盘放置，或换一个方块':'拖动方块，填满任意一行或一列即可消除';
+}
+function say(msg){let e=$('pop');e.textContent=msg;e.animate([{opacity:1,transform:'translate(-50%,0) scale(.7)'},{opacity:1,transform:'translate(-50%,-25px) scale(1.1)',offset:.35},{opacity:0,transform:'translate(-50%,-85px)'}],850)}
+function area(n){return g.map((_,i)=>i).filter(i=>Math.abs(i%7-n%7)<=1&&Math.abs((i/7|0)-(n/7|0))<=1)}
+function burst(n){
+let r=cells[n].getBoundingClientRect();for(let j=0;j<5;j++){let a=document.body.appendChild(document.createElement('div'));a.className='spark';a.style.cssText='left:'+(r.x+r.width/2)+'px;top:'+(r.y+r.height/2)+'px;background:'+colors[g[n]];a.animate([{},{transform:'translate('+(Math.random()*130-65)+'px,'+(Math.random()*130-65)+'px) rotate(180deg)',opacity:0}],550).onfinish=()=>a.remove()}g[n]=0}
+function move(n){
+if(n<0||over)return grid();
+let p=hand[pick];
+if(!bomb&&(!p||!fit(p,n))){grid();$('hint').textContent=p?'这里放不下，换个位置试试':'先选下方的方块';return}
+if(bomb&&!area(n).some(i=>g[i]))return grid();
+last={g:g.slice(),hand:hand.slice(),stars,score,combo};
+if(bomb){area(n).filter(i=>g[i]).forEach(burst);stars=0;bomb=false;say('星星爆破！')}
+else{
+p.a.forEach(i=>g[i+n]=p.c);hand[pick]=null;
+let gone=new Set(),lines=0;
+for(let j=0;j<14;j++){
+let line=Array.from({length:7},(_,i)=>j<7?j*7+i:i*7+j-7);
+if(line.every(i=>g[i])){lines++;line.forEach(i=>gone.add(i))}}
+combo=lines?combo+1:0;stars=Math.min(4,stars+lines);
+let gain=p.a.length*5+lines*lines*50*combo;score+=gain;
+if(lines)say((combo>1?combo+' 连击！':lines>1?lines+' 线同消！':'漂亮！')+' +'+gain);
+gone.forEach(burst);
+if(hand.every(x=>!x)){
+let roll=()=>make(shapes[Math.floor(Math.random()*shapes.length)],1+Math.floor(Math.random()*5));
+hand=[roll(),roll(),roll()];if(!hand.some(can))hand[0]=make('0',3)}
+}
+pick=null;best=Math.max(best,score);try{localStorage.jellyBest=best}catch{}
+draw();save();if(!hand.some(can)&&stars<4){over=true;save();show('本局得分 '+score,'最高纪录 '+best,'再来一局',start,used?'': '撤回一步',undo)}
+}
+function locate(e){
+let r=cells[0].getBoundingClientRect(),d=cells[1].getBoundingClientRect().left-r.left;
+let x=Math.round((e.clientX-r.x-r.width/2)/d),y=Math.round((e.clientY-r.y-r.height/2)/d);
+if(drag?.moved){let a=hand[pick].a;x-=Math.floor(Math.max(...a.map(v=>v%7))/2);y-=Math.floor(Math.max(...a)/14)+(e.pointerType==='touch'?1:0)}
+return x<0||x>6||y<0||y>6?-1:y*7+x}
+function preview(n){grid();if(n<0)return;if(bomb){area(n).forEach(i=>cells[i].style.outline='2px solid orange');return}
+let p=hand[pick];if(p&&fit(p,n))p.a.forEach(v=>{paint(cells[n+v],p.c);cells[n+v].style.opacity='.55'})}
+tray.onpointerdown=e=>{
+let b=e.target.closest('.slot');if(!e.isPrimary||!b||b.disabled||drag)return;
+pick=+b.dataset.k;bomb=false;drag={x:e.clientX,y:e.clientY,id:e.pointerId};tray.setPointerCapture(e.pointerId);draw()};
+tray.onpointermove=e=>{if(drag&&drag.id===e.pointerId&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5){drag.moved=true;preview(locate(e))}};
+tray.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;let n=locate(e),ok=drag.moved;drag=null;if(ok)move(n)};
+tray.onpointercancel=()=>{drag=null;grid()};
+board.onpointermove=e=>preview(locate(e));board.onpointerleave=grid;board.onclick=e=>{if(!drag)move(locate(e))};
+$('power').onclick=()=>{if(stars<4){$('hint').textContent='每消一行或一列得一星，还差 '+(4-stars)+' 星';return}bomb=!bomb;pick=null;draw()};
+function undo(){if(!last||used)return;({g,hand,stars,score,combo}=last);used=true;bomb=over=false;pick=null;draw()}
+$('undo').onclick=undo;
+function show(title,info,yes,fn,no='',back=()=>{}){modal.innerHTML='<h2>'+title+'</h2><p>'+info+'</p>'+(no?'<button>'+no+'</button>':'')+'<button>'+yes+'</button>';modal.lastChild.onclick=()=>{modal.close();fn()};if(no)modal.querySelector('button').onclick=()=>{modal.close();back()};modal.showModal()}
+modal.oncancel=e=>{if(over)e.preventDefault()};
+$('help').onclick=()=>show('怎么玩？','拖动方块到棋盘，或先点方块，再点它要占据的左上角。<br><br>填满整行或整列就能消除，不限颜色。连续消除或一次消多线能拿更高分。<br><br>集齐四星，点击星星爆破清空一片。每局可撤回一次。所有剩余方块都放不下且没有爆破机会时，本局结束。','知道了',()=>{});
+$('reset').onclick=()=>show('重新开始？','本局进度会清空，最高分保留。','重新开始',start,'继续玩');
+window.onresize=draw;restore()
+</script></html>
