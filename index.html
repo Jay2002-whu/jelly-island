@@ -22,7 +22,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
-<html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>果冻方块岛</title>
+<html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#96dfed"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><title>果冻方块岛</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;min-height:100svh;display:grid;place-items:center;background:linear-gradient(#8edcee,#d4f6ef 62%,#fff5bc);color:#284c57;font:bold 15px system-ui,"Microsoft Yahei";overflow-x:hidden}
@@ -55,6 +55,39 @@ dialog::backdrop{background:#20434c80;backdrop-filter:blur(4px)}
 dialog button{margin:8px;background:#96ead0}
 #pop{position:fixed;left:50%;top:40%;font-size:30px;font-weight:1000;color:white;text-shadow:0 3px 0 #2a7974,0 0 10px #255962;pointer-events:none;white-space:nowrap;opacity:0}
 .spark{position:fixed;width:10px;height:10px;border-radius:4px;pointer-events:none}
+#board i.line{outline:2px solid #009375;outline-offset:-2px;filter:brightness(1.12)}
+#board i.blocked{outline:2px dashed #ca3556;outline-offset:-3px}
+#board i.ghost{opacity:.68}
+#board i.blast{outline:2px solid orange;outline-offset:-2px}
+@media(max-height:700px){main{padding:6px 0}section{margin:5px 0}#tray{margin:11px 0}#hint{margin-top:7px}}
+@media(max-width:360px){footer button{padding:8px;font-size:13px}}
+main{width:min(93vw,calc(100svh - 385px),440px);min-width:min(310px,94vw);padding:10px 0}
+nav,.tools{display:flex;gap:5px;margin:12px 0 7px}
+nav{background:#33758b23;padding:4px;border-radius:17px}
+nav button,.tools button{flex:1;font-size:14px;padding:7px 0;background:transparent;box-shadow:none}
+nav [aria-pressed=true]{background:#fffef2;box-shadow:0 2px 5px #16495821}
+.tools button{font-size:13px;background:#fff9;border-radius:12px}
+#progress{font-size:13px;background:linear-gradient(90deg,#ffdf7e var(--fill),#ffffff87 var(--fill));border-radius:14px;padding:4px}
+section{margin:5px 0}
+#tray{margin:15px 0 12px}
+.slot{height:clamp(72px,10svh,94px)}
+dialog{width:350px;max-height:87svh;padding:20px;line-height:1.55}
+dialog h2{margin:4px 0 12px}
+dialog .close{position:absolute;right:12px;top:10px;padding:0;font-size:25px;background:none;box-shadow:none}
+dialog button{margin:5px;padding:9px 12px;border-radius:12px}
+dialog button:disabled{opacity:.6}
+dialog p,small{font-size:14px;font-weight:500}
+small{display:block;margin:7px 0;font-size:12px}
+.levels,.badges{display:grid;grid-template-columns:repeat(3,1fr)}
+.badges{grid-template-columns:1fr 1fr;gap:5px}
+.badges span{font-size:14px;padding:7px 0;background:#edf0e6;color:#617779;border-radius:9px}
+.badges .earned{background:#ffe597;color:#844d24}
+.theme{width:95%}
+aside{position:fixed;top:5px;left:50%;transform:translateX(-50%);z-index:8;background:#294d5b;color:white;padding:9px 17px;border-radius:18px;white-space:nowrap;pointer-events:none}
+#ranks{padding:8px 0;list-style-position:inside;overflow-wrap:anywhere}
+dialog a{color:#006464}
+@media(max-height:760px){main{padding:5px 0}nav,.tools{margin:6px 0}#hint{margin-top:7px}#tray{margin:12px 0 9px}header button{height:32px;width:32px}section b{font-size:21px}#progress{padding:2px}}
+@media(prefers-reduced-motion:reduce){#pop{display:none}}
 </style>
 <svg class="scene" viewBox="0 0 1200 850" preserveAspectRatio="xMidYMax slice">
 <defs><g id="cloud" fill="white"><rect width="202" height="56" rx="28"/><circle cx="65" cy="0" r="41"/><circle cx="122" cy="-12" r="54"/></g>
@@ -70,36 +103,252 @@ dialog button{margin:8px;background:#96ead0}
 </svg>
 <main>
 <header><h1>果冻方块岛</h1><div><button id="help" aria-label="玩法">?</button><button id="reset" aria-label="重新开始">↻</button></div></header>
+<nav id="modes"><button data-mode="classic">经典</button><button data-mode="daily">每日挑战</button><button data-mode="levels">闯关</button></nav>
+<div id="progress"></div>
 <section><div>得分 <b id="score">0</b></div><div>🏆 最高 <b id="best">0</b></div></section>
 <div id="board"></div><div id="tray"></div>
 <footer><button id="power">星星爆破 <span></span></button><button id="undo">↶ 撤回一次</button></footer>
-<div id="hint"></div></main><div id="pop"></div><dialog id="modal"></dialog>
+<div id="hint" role="status"></div><div class="tools"><button id="prizes">★ 成就与皮肤</button><button id="rank">♛ 全球榜</button><button id="options">⚙ 设置</button></div></main><div id="pop"></div><dialog id="modal"></dialog>
 <script>
 const $=s=>document.getElementById(s),board=$('board'),tray=$('tray'),modal=$('modal'),colors=['','#ff8396','#59d6b1','#ffce54','#9d92fa','#63baff'];
 let g,hand,score,stars,combo,pick,drag,last,used,bomb,best=0,over;
-try{best=+localStorage.jellyBest||0}catch{}
+try{let value=Number(localStorage.jellyBest);if(Number.isSafeInteger(value)&&value>0)best=value}catch{}
 const shapes=['0','01','07','012','07e','0178','017','018','078','178','0128','0789','017e','0189','0178ef','012789','01278','012e7','0129'];
 const make=(s,c)=>({a:[...s].map(x=>parseInt(x,16)),c});
 const cells=Array.from({length:49},()=>board.appendChild(document.createElement('i')));
+const goals=[300,500,700,950,1200,1550,1750,1900,2200];
+const today=()=>new Date().toISOString().slice(0,10);
+const key='jelly-progress-2';
+let profile={wins:0,awards:[],skin:0,sound:true,haptic:true,records:{},daily:null};
+try{Object.assign(profile,JSON.parse(localStorage.getItem(key)))}catch{}
+let mode='classic',day=today(),steps=0,trace=[],seed=0,installEvent=null;
+function persist(){try{localStorage.setItem(key,JSON.stringify(profile))}catch{}}
+const daily=()=>mode==='daily', level=()=>Number(mode)||0;
+const slot=()=>mode==='classic'?saveKey:saveKey+'-'+(daily()?'daily':mode);
+const recordKey=()=>daily()?day:mode;
+const limit=()=>daily()?20:level()?22:Infinity;
+function random(){
+  if(mode==='classic')return Math.random();
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  return seed/4294967296;
+}
+function initialSeed(m,d){return m==='daily'?Number(d.replaceAll('-','')):13007*Number(m)||0}
+function opening(m,d){
+  let a='1200035100023500000200000000400000044100335520033'.split('').map(Number);
+  if(m==='classic')return a;
+  const offset=initialSeed(m,d)%7;
+  return a.map((_,i)=>a[7*Math.floor(i/7)+(i%7+offset)%7]);
+}
+const palettes=[
+ ['薄荷岛','#8edcee','#d4f6ef','#fff5bc','#ff8396','#59d6b1','#ffce54','#9d92fa','#63baff'],
+ ['蜜桃湾','#ffb3a2','#ffe2be','#fff2df','#f85b83','#efa44c','#ffd851','#ac8af9','#43c6bc'],
+ ['葡萄星云','#aba6f6','#e1d9ff','#f8e9ff','#ec75bb','#64d3e5','#fabe69','#8976ed','#65a8ff'],
+ ['青柠森林','#99dcaf','#e0ffc5','#fff0cc','#fa946d','#55c689','#ebbe46','#a093ef','#38b6ca']
+];
+function skin(){
+ const [,top,mid,end,...tones]=palettes[profile.skin]||palettes[0];
+ colors.splice(1,5,...tones);
+ document.body.style.background='linear-gradient('+top+','+mid+' 62%,'+end+')';
+}
+const awards=['初次消行','双线同消','三连击','星星爆破','突破千分','每日完赛','初次通关','群岛征服者'];
+function award(i){
+ if(profile.awards.includes(i))return;
+ profile.awards.push(i);persist();
+ if(typeof document.body?.appendChild!=='function')return;
+ const toast=document.createElement('aside');
+ toast.textContent='🏅 '+awards[i]+([1,3,6].includes(profile.awards.length)?' · 新皮肤已解锁':'');
+ document.body.appendChild(toast);setTimeout(()=>toast.remove(),2100);
+}
+const fx='data:audio/mpeg;base64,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';
+function feedback(strength){
+ try{
+  if(profile.sound&&typeof Audio!=='undefined'){
+   let a=new Audio(fx);a.volume=strength===1 ? .28 : .68;a.playbackRate=strength===1?1.55:strength>2 ? .88 : 1;
+   a.play().catch(()=>{});
+  }
+  if(profile.haptic&&typeof navigator!=='undefined')navigator.vibrate?.(strength===1?10:strength===2?24:[25,28,38]);
+ }catch{}
+}
+function statusLine(){
+ const menu=$('modes');
+ for(const b of menu.children)b.setAttribute('aria-pressed',String(b.dataset.mode===(level()?'levels':mode)));
+ $('progress').textContent=daily()?day+' · 剩余 '+(20-steps)+' 步':level()?'第 '+level()+' 关 · '+score+' / '+goals[level()-1]+' 分 · 剩 '+(22-steps)+' 步':combo?'连续消除 ×'+combo:'自由挑战 · 不限步数';
+ $('progress').style.setProperty('--fill',(daily()?steps/20:level()?Math.min(1,score/goals[level()-1]):Math.min(combo/5,1))*100+'%');
+}
+function switchTo(m){
+ if(drag)return;
+ if(modal.open)modal.close();
+ mode=m;day=today();
+ best=Number(profile.records[recordKey()])||0;
+ if(m==='classic')try{best=Math.max(best,Number(localStorage.jellyBest)||0)}catch{}
+ restore();
+}
+function panel(title,body){
+ modal.innerHTML='<button class="close" aria-label="关闭">×</button><h2>'+title+'</h2>'+body;
+ modal.firstChild.onclick=()=>modal.close();
+ if(!modal.open)modal.showModal();
+}
+function levels(){
+ panel('群岛闯关','<p>每关 22 步，达到目标分数即可通关。爆破不消耗步数。</p><div class="levels">'+goals.map((goal,i)=>'<button data-n="'+(i+1)+'" '+(i>profile.wins?'disabled':'')+'>'+(i<profile.wins?'✓ ':i>profile.wins?'🔒':'')+(i+1)+'<small>'+goal+' 分</small></button>').join('')+'</div>');
+ for(const b of modal.querySelectorAll('[data-n]'))b.onclick=()=>switchTo(b.dataset.n);
+}
+function collection(){
+ panel('我的小岛','<p>成就 '+profile.awards.length+' / 8</p><div class="badges">'+awards.map((a,i)=>'<span class="'+(profile.awards.includes(i)?'earned':'')+'">'+(profile.awards.includes(i)?'★ ':'☆ ')+a+'</span>').join('')+'</div><h3>主题皮肤</h3>'+palettes.map(([name,c],i)=>{
+ const need=[0,1,3,6][i],locked=profile.awards.length<need;
+ return '<button class="theme" data-s="'+i+'" '+(locked?'disabled':'')+' style="background:'+c+'">'+name+(locked?' · '+need+' 项成就':i===profile.skin?' ✓':'')+'</button>';
+ }).join(''));
+ for(const b of modal.querySelectorAll('[data-s]'))b.onclick=()=>{profile.skin=+b.dataset.s;skin();persist();draw();collection()};
+}
+function settings(){
+ const vibe=typeof navigator.vibrate==='function';
+ panel('玩法与设置','<p>拖动方块，或先选方块再点左上角落点。填满行列即可消除，连续消除有加分。四星可清除 3 × 3 区域。每局可撤回一次。</p><button id="sound">音效 · '+(profile.sound?'开':'关')+'</button><button id="vibe" '+(vibe?'':'disabled')+'>震动 · '+(vibe?profile.haptic?'开':'关':'不支持')+'</button><h3>安装到桌面</h3>'+(installEvent?'<button id="install">安装游戏</button>':'<p>用浏览器打开在线版，从菜单选择安装应用，或在 Safari 分享菜单中选择「添加到主屏幕」。</p>'));
+ $('sound').onclick=()=>{profile.sound=!profile.sound;persist();settings();if(profile.sound)feedback(2)};
+ $('vibe').onclick=()=>{profile.haptic=!profile.haptic;persist();settings();if(profile.haptic)navigator.vibrate(30)};
+ if($('install'))$('install').onclick=async()=>{let e=installEvent;installEvent=null;modal.close();await e.prompt()};
+}
+function finish(){
+ const won=level()&&score>=goals[level()-1];
+ const stuck=!hand.some(can)&&stars<4;
+ if(!won&&!stuck&&steps<limit()){save();return}
+ over=true;save();
+ if(won){
+  profile.wins=Math.max(profile.wins,level());award(6);if(level()===9)award(7);persist();
+  show('第 '+level()+' 关通过！',score+' 分 · 用了 '+steps+' 步',level()<9?'下一关':'经典模式',level()<9?()=>switchTo(String(level()+1)):()=>switchTo('classic'),'再玩一次',start);
+ }else if(daily()&&steps===20){
+  award(5);
+  if(day===today()&&(!profile.daily||profile.daily.day!==day||score>profile.daily.score))profile.daily={day,score,trace:trace.slice()};
+  persist();show('今日挑战完成',score+' 分 · '+day,'查看全球榜',()=>{start();ranking()},'再次挑战',start);
+ }else show('本局得分 '+score,stuck?'没有可放置的方块了':'步数用完了，目标 '+goals[level()-1]+' 分','再来一局',start,used?'':'撤回一步',undo);
+}
+// Verify public replays from scratch. Never read a claimed score or render remote HTML.
+function verify(d,actions){
+ if(!Array.isArray(actions)||actions.length<20||actions.length>27)return -1;
+ let state=opening('daily',d), pieces=firstHand(), points=0,chain=0,energy=1,turn=0,s=initialSeed('daily',d);
+ const rng=()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296);
+ for(const a of actions){
+  if(!Number.isInteger(a)||a<0||a>=196||turn>=20)return -1;
+  const n=a%49,k=Math.floor(a/49);
+  if(k===3){
+   if(energy!==4||!area(n).some(i=>state[i]))return -1;
+   for(const i of area(n))state[i]=0;
+   energy=0;continue;
+  }
+  const p=pieces[k];if(!p||!fit(p,n,state))return -1;
+  for(const v of p.a)state[n+v]=p.c;
+  pieces[k]=null;turn++;
+  const groups=completed(state);
+  chain=groups.length?chain+1:0;
+  energy=Math.min(4,energy+groups.length);
+  points+=p.a.length*5+groups.length**2*50*chain;
+  for(const line of groups)for(const i of line)state[i]=0;
+  if(turn<20&&pieces.every(x=>!x))pieces=deal(state,rng);
+ }
+ return turn===20?points:-1;
+}
+async function ranking(){
+ const d=today(),r=profile.daily,repo='Jay2002-whu/jelly-island',title='Jelly Daily v2 '+d;
+ const canShare=r?.day===d&&verify(d,r.trace)===r.score;
+ const url='https://github.com/'+repo+'/issues/new?title='+encodeURIComponent(title)+'&body='+encodeURIComponent(JSON.stringify(r?.trace||[]));
+ panel('每日全球榜','<p>'+d+' · UTC 零点换题<br>20 步完赛后可提交今日最佳成绩。</p>'+
+ (canShare?'<a target="_blank" rel="noopener noreferrer" href="'+url+'">提交 '+r.score+' 分 ↗</a><small>需登录 GitHub。确认发布 Issue 后，用户名和落子记录将公开。请勿重复提交同一成绩。</small>':'')+
+ '<ol id="ranks">正在核验对局…</ol><button id="dailyPlay">进入每日挑战</button>');
+ $('dailyPlay').onclick=()=>switchTo('daily');
+ const list=$('ranks'),scores=new Map();
+ try{
+  let page=1,rows;
+  do{
+   const res=await fetch('https://api.github.com/repos/'+repo+'/issues?state=all&sort=created&direction=desc&since='+d+'T00:00:00Z&per_page=100&page='+page,{credentials:'omit',signal:globalThis.AbortSignal?.timeout?.(12000)});
+   if(!res.ok)throw Error(String(res.status));
+   rows=await res.json();
+   for(const item of rows){
+    if(!list.isConnected)return;
+    if(item.title!==title||item.pull_request||!item.created_at.startsWith(d)||!item.body||item.body.length>180)continue;
+    let value;try{value=verify(d,JSON.parse(item.body))}catch{continue}
+    const name=item.user.login;
+    if(value>0)scores.set(name,Math.max(value,scores.get(name)||0));
+    await new Promise(resolve=>setTimeout(resolve,0));
+   }
+   page++;
+  }while(rows.length===100&&page<=5);
+  list.textContent=scores.size?'':'今天还没有通过核验的成绩';
+  for(const [name,points] of [...scores].sort((a,b)=>b[1]-a[1]).slice(0,20)){
+    const li=document.createElement('li');li.textContent=name+' · '+points+' 分';list.appendChild(li)
+  }
+  if(rows.length===100)list.append('仅统计最近 500 条记录');
+ }catch(error){
+  list.textContent='暂时无法读取 GitHub 榜单'+(/^\d{3}$/.test(error.message)?'（HTTP '+error.message+'）':'')+'。请稍后重试。';
+  const a=document.createElement('a');
+  a.href='https://github.com/'+repo+'/issues?q='+encodeURIComponent('is:issue in:title "'+title+'"');
+  a.textContent='查看公开对局记录 ↗';a.target='_blank';a.rel='noopener noreferrer';
+  list.after(a);
+ }
+}
+
+function firstHand(){return [make('012',2),make('0178',4),make('07e',1)]}
 function start(){
-g='1200035100023500000200000000400000044100335520033'.split('').map(Number);
-hand=[make('012',2),make('0178',4),make('07e',1)];score=combo=0;stars=1;used=bomb=over=false;pick=last=drag=null;draw();save()}
-function fit(p,n){return n>=0&&p.a.every(v=>n%7+v%7<7&&n+v<49&&!g[n+v])}
+ if(daily()&&day!==today()){day=today();best=profile.records[day]||0}
+ seed=initialSeed(mode,day);steps=0;trace=[];g=opening(mode,day);
+ hand=firstHand();score=combo=0;stars=1;used=bomb=over=false;pick=last=drag=null;draw();save()}
+function fit(p,n,boardState=g){
+  return n>=0 && p.a.every(v=>n%7+v%7<7 && n+v<49 && !boardState[n+v]);
+}
+const allLines=Array.from({length:14},(_,j)=>
+  Array.from({length:7},(_,i)=>j<7 ? j*7+i : i*7+j-7));
+function completed(state){
+  return allLines.filter(line=>line.every(i=>state[i]));
+}
+// A search timeout rejects this candidate, never silently accepts an unsolved deal.
+function playable(state,pieces,budget={left:600}){
+  for(const piece of pieces){
+    for(let n=0;n<49;n++){
+      if(!fit(piece,n,state)) continue;
+      if(pieces.length===1) return true;
+      if(--budget.left<0) return false;
+      const next=state.slice();
+      for(const v of piece.a) next[n+v]=piece.c;
+      for(const line of completed(next)) for(const i of line) next[i]=0;
+      if(playable(next,pieces.filter(q=>q!==piece),budget)) return true;
+    }
+  }
+  return false;
+}
+function deal(state=g,rng=random){
+  const roll=()=>make(shapes[Math.floor(rng()*shapes.length)],1+Math.floor(rng()*5));
+  for(let attempt=0;attempt<8;attempt++){
+    const pieces=[roll(),roll(),roll()];
+    if(playable(state,pieces)) return pieces;
+  }
+  // A board with no completed lines has at least one empty cell per row.
+  return [make('0',2),make('0',3),make('0',1)];
+}
 function can(p){return p&&g.some((_,n)=>fit(p,n))}
 function paint(el,c,face=false){el.className=c?'c'+(face?' face':''):'';el.style.cssText=c?'--c:'+colors[c]:''}
-function grid(){cells.forEach((e,n)=>paint(e,g[n],(n*13+3)%9<2))}
+let hover=-1;
+function grid(){hover=-1;cells.forEach((e,n)=>paint(e,g[n],(n*13+3)%9<2))}
 // Keep the last playable turn on this device. Storage may be disabled on file URLs.
 const saveKey='jelly-island-v1';
 function save(){
   try {
-    if(over) localStorage.removeItem(saveKey);
-    else localStorage.setItem(saveKey,JSON.stringify({g,hand,stars,score,combo,last,used}));
+    if(over) localStorage.removeItem(slot());
+    else localStorage.setItem(slot(),JSON.stringify({day,steps,trace,seed,g,hand,stars,score,combo,last,used}));
   } catch {}
+}
+function validTurn(t){
+  const count=x=>Number.isSafeInteger(x)&&x>=0;
+  return t && Array.isArray(t.g) && t.g.length===49 && t.g.every(c=>count(c)&&c<=5)
+    && !completed(t.g).length && count(t.stars) && t.stars<=4 && count(t.combo) && count(t.score)
+    && Array.isArray(t.hand) && t.hand.length===3 && t.hand.some(Boolean)
+    && t.hand.every(p=>p===null || (count(p.c)&&p.c>0&&p.c<=5&&Array.isArray(p.a)
+      && shapes.some(shape=>JSON.stringify(make(shape,1).a)===JSON.stringify(p.a))))
+    && (t.stars===4 || t.hand.some(p=>p && t.g.some((_,n)=>fit(p,n,t.g))));
 }
 function restore(){
   try {
-    const state=JSON.parse(localStorage.getItem(saveKey));
-    if(!state || state.g.length!==49 || state.hand.length!==3) return start();
+    const state=JSON.parse(localStorage.getItem(slot()));
+    if(!validTurn(state) || typeof state.used!=='boolean') return start();
+    if(mode!=='classic' && (daily()&&state.day!==day || !Number.isInteger(state.steps)||state.steps<0||state.steps>=limit()||!Number.isInteger(state.seed)||!Array.isArray(state.trace)))return start();
+    steps=state.steps||0;seed=state.seed||0;trace=state.trace||[];
+    if(!validTurn(state.last)) state.last=null;
     ({g,hand,stars,score,combo,last,used}=state);
     bomb=over=false;
     pick=drag=null;
@@ -107,9 +356,10 @@ function restore(){
   } catch { start() }
 }
 function draw(){
-grid();tray.innerHTML='';
+statusLine();grid();tray.innerHTML='';
 hand.forEach((p,k)=>{
 let btn=tray.appendChild(document.createElement('button'));btn.className='slot'+(pick===k?' on':'');btn.dataset.k=k;btn.disabled=!p;if(!p)return;
+btn.setAttribute('aria-label','方块 '+(k+1)+'，共 '+p.a.length+' 格');
 if(!can(p))btn.style.opacity='.4';
 let shape=btn.appendChild(document.createElement('div'));shape.className='shape';
 let u=Math.min(26,Math.floor((btn.clientHeight-14)/3));
@@ -124,51 +374,101 @@ $('hint').textContent=bomb?'点一下棋盘，炸开周围 3 × 3 格':!hand.som
 function say(msg){let e=$('pop');e.textContent=msg;e.animate([{opacity:1,transform:'translate(-50%,0) scale(.7)'},{opacity:1,transform:'translate(-50%,-25px) scale(1.1)',offset:.35},{opacity:0,transform:'translate(-50%,-85px)'}],850)}
 function area(n){return g.map((_,i)=>i).filter(i=>Math.abs(i%7-n%7)<=1&&Math.abs((i/7|0)-(n/7|0))<=1)}
 function burst(n){
+if(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches){g[n]=0;return}
+const cell=cells[n],clone=cell.cloneNode(false);
+paint(clone,g[n]);clone.style.cssText+=';position:absolute;pointer-events:none;z-index:3;left:'+cell.offsetLeft+'px;top:'+cell.offsetTop+'px;width:'+cell.offsetWidth+'px;height:'+cell.offsetHeight+'px';
+board.appendChild(clone);
+clone.animate([{transform:'scale(1)'},{transform:'scale(1.12)',filter:'brightness(1.6)'},{transform:'scale(.1) rotate(16deg)',opacity:0}],{duration:260,delay:n%7*18,fill:'both'}).onfinish=()=>clone.remove();
+
 let r=cells[n].getBoundingClientRect();for(let j=0;j<5;j++){let a=document.body.appendChild(document.createElement('div'));a.className='spark';a.style.cssText='left:'+(r.x+r.width/2)+'px;top:'+(r.y+r.height/2)+'px;background:'+colors[g[n]];a.animate([{},{transform:'translate('+(Math.random()*130-65)+'px,'+(Math.random()*130-65)+'px) rotate(180deg)',opacity:0}],550).onfinish=()=>a.remove()}g[n]=0}
 function move(n){
 if(n<0||over)return grid();
+if(daily()&&day!==today()){start();say('已更新今日挑战');return}
 let p=hand[pick];
 if(!bomb&&(!p||!fit(p,n))){grid();$('hint').textContent=p?'这里放不下，换个位置试试':'先选下方的方块';return}
 if(bomb&&!area(n).some(i=>g[i]))return grid();
-last={g:g.slice(),hand:hand.slice(),stars,score,combo};
+last={g:g.slice(),hand:hand.slice(),stars,score,combo,seed,steps,trace:trace.slice()};
+if(daily())trace.push((bomb?3:pick)*49+n);
+if(bomb){award(3);feedback(3)}else steps++;
 if(bomb){area(n).filter(i=>g[i]).forEach(burst);stars=0;bomb=false;say('星星爆破！')}
 else{
 p.a.forEach(i=>g[i+n]=p.c);hand[pick]=null;
-let gone=new Set(),lines=0;
-for(let j=0;j<14;j++){
-let line=Array.from({length:7},(_,i)=>j<7?j*7+i:i*7+j-7);
-if(line.every(i=>g[i])){lines++;line.forEach(i=>gone.add(i))}}
+const full=completed(g), lines=full.length, gone=new Set(full.flat());
 combo=lines?combo+1:0;stars=Math.min(4,stars+lines);
 let gain=p.a.length*5+lines*lines*50*combo;score+=gain;
+feedback(lines?combo>1||lines>1?3:2:1);
+if(lines)award(0);if(lines>1)award(1);if(combo>=3)award(2);if(score>=1000)award(4);
+if(lines&&board.animate&&typeof matchMedia==='function'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)board.animate([{transform:'scale(1)'},{transform:combo>1?'scale(1.035)':'scale(1.014)'},{transform:'scale(1)'}],280);
 if(lines)say((combo>1?combo+' 连击！':lines>1?lines+' 线同消！':'漂亮！')+' +'+gain);
 gone.forEach(burst);
-if(hand.every(x=>!x)){
-let roll=()=>make(shapes[Math.floor(Math.random()*shapes.length)],1+Math.floor(Math.random()*5));
-hand=[roll(),roll(),roll()];if(!hand.some(can))hand[0]=make('0',3)}
+if(hand.every(x=>!x)) hand=deal();
 }
-pick=null;best=Math.max(best,score);try{localStorage.jellyBest=best}catch{}
-draw();save();if(!hand.some(can)&&stars<4){over=true;save();show('本局得分 '+score,'最高纪录 '+best,'再来一局',start,used?'': '撤回一步',undo)}
+pick=null;best=Math.max(best,score);
+profile.records[recordKey()]=best;persist();
+if(mode==='classic')try{localStorage.jellyBest=best}catch{}
+draw();finish()
 }
 function locate(e){
 let r=cells[0].getBoundingClientRect(),d=cells[1].getBoundingClientRect().left-r.left;
 let x=Math.round((e.clientX-r.x-r.width/2)/d),y=Math.round((e.clientY-r.y-r.height/2)/d);
-if(drag?.moved){let a=hand[pick].a;x-=Math.floor(Math.max(...a.map(v=>v%7))/2);y-=Math.floor(Math.max(...a)/14)+(e.pointerType==='touch'?1:0)}
+if(drag?.moved){
+  const a=hand[pick].a;
+  const width=1+Math.max(...a.map(v=>v%7)), height=1+Math.floor(Math.max(...a)/7);
+  if(x<0||x>6||y<0||y>6) return -1;
+  x=Math.max(0,Math.min(7-width,x-Math.floor((width-1)/2)));
+  y=Math.max(0,Math.min(7-height,y-Math.floor((height-1)/2)));
+}
 return x<0||x>6||y<0||y>6?-1:y*7+x}
-function preview(n){grid();if(n<0)return;if(bomb){area(n).forEach(i=>cells[i].style.outline='2px solid orange');return}
-let p=hand[pick];if(p&&fit(p,n))p.a.forEach(v=>{paint(cells[n+v],p.c);cells[n+v].style.opacity='.55'})}
+function preview(n){
+  if(n===hover || (!bomb && pick===null)) return;
+  grid();
+  hover=n;
+  if(n<0) return;
+  if(bomb){
+    for(const i of area(n)) cells[i].classList.add('blast');
+    return;
+  }
+  const p=hand[pick];
+  if(!fit(p,n)){
+    for(const v of p.a) if(n%7+v%7<7 && n+v<49) cells[n+v].classList.add('blocked');
+    return;
+  }
+  const next=g.slice();
+  for(const v of p.a){
+    next[n+v]=p.c;
+    paint(cells[n+v],p.c);
+    cells[n+v].classList.add('ghost');
+  }
+  for(const line of completed(next)) for(const i of line) cells[i].classList.add('line');
+}
 tray.onpointerdown=e=>{
 let b=e.target.closest('.slot');if(!e.isPrimary||!b||b.disabled||drag)return;
 pick=+b.dataset.k;bomb=false;drag={x:e.clientX,y:e.clientY,id:e.pointerId};tray.setPointerCapture(e.pointerId);draw()};
 tray.onpointermove=e=>{if(drag&&drag.id===e.pointerId&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5){drag.moved=true;preview(locate(e))}};
 tray.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;let n=locate(e),ok=drag.moved;drag=null;if(ok)move(n)};
 tray.onpointercancel=()=>{drag=null;grid()};
-board.onpointermove=e=>preview(locate(e));board.onpointerleave=grid;board.onclick=e=>{if(!drag)move(locate(e))};
-$('power').onclick=()=>{if(stars<4){$('hint').textContent='每消一行或一列得一星，还差 '+(4-stars)+' 星';return}bomb=!bomb;pick=null;draw()};
-function undo(){if(!last||used)return;({g,hand,stars,score,combo}=last);used=true;bomb=over=false;pick=null;draw()}
+board.onpointermove=e=>preview(locate(e));board.onpointerleave=()=>preview(-1);board.onclick=e=>{if(!drag)move(locate(e))};
+$('power').onclick=()=>{if(drag)return;if(stars<4){$('hint').textContent='每消一行或一列得一星，还差 '+(4-stars)+' 星';return}bomb=!bomb;pick=null;draw()};
+function undo(){if(drag||!last||used)return;({g,hand,stars,score,combo,steps=0,seed=0,trace=[]}=last);used=true;bomb=over=false;pick=null;last=null;draw();save()}
 $('undo').onclick=undo;
 function show(title,info,yes,fn,no='',back=()=>{}){modal.innerHTML='<h2>'+title+'</h2><p>'+info+'</p>'+(no?'<button>'+no+'</button>':'')+'<button>'+yes+'</button>';modal.lastChild.onclick=()=>{modal.close();fn()};if(no)modal.querySelector('button').onclick=()=>{modal.close();back()};modal.showModal()}
 modal.oncancel=e=>{if(over)e.preventDefault()};
-$('help').onclick=()=>show('怎么玩？','拖动方块到棋盘，或先点方块，再点它要占据的左上角。<br><br>填满整行或整列就能消除，不限颜色。连续消除或一次消多线能拿更高分。<br><br>集齐四星，点击星星爆破清空一片。每局可撤回一次。所有剩余方块都放不下且没有爆破机会时，本局结束。','知道了',()=>{});
+function initUI(){
+$('help').onclick=settings;
+$('options').onclick=settings;
+$('rank').onclick=ranking;
+$('prizes').onclick=collection;
+$('modes').onclick=e=>{const m=e.target.dataset.mode;if(m==='levels')levels();else if(m)switchTo(m)};
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e});
+if(location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if(location.protocol==='file:')document.querySelectorAll('link').forEach(e=>e.remove());
+skin();
 $('reset').onclick=()=>show('重新开始？','本局进度会清空，最高分保留。','重新开始',start,'继续玩');
-window.onresize=draw;restore()
+window.onresize=draw;
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&daily()&&today()!==day&&!modal.open)switchTo('daily');
+});
+restore()
+}
+if(typeof location!=='undefined')initUI()
 </script></html>

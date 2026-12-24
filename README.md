@@ -1,14 +1,39 @@
 # 果冻方块岛 · Jelly Island
 
-[在线试玩](https://jay2002-whu.github.io/jelly-island/) · [下载完整源码](https://github.com/Jay2002-whu/jelly-island/archive/refs/heads/main.zip) · [反馈问题](https://github.com/Jay2002-whu/jelly-island/issues)
+[在线试玩](https://jay2002-whu.github.io/jelly-island/) · [下载源码](https://github.com/Jay2002-whu/jelly-island/archive/refs/heads/main.zip) · [报告问题](https://github.com/Jay2002-whu/jelly-island/issues)
 
-一个 7 × 7 的离线益智游戏。所有图形、样式与逻辑都在 index.html 中，无外部资源、后端、安装步骤或联网要求。
+一款 7 × 7 的果冻消除游戏。核心玩法、图形和音效都在 `index.html` 中。双击即可离线玩，只有查看和提交全球榜需要联网。
+
+## 三种模式
+
+| 模式 | 玩法 |
+| --- | --- |
+| 经典 | 不限步数，挑战个人纪录 |
+| 每日挑战 | 全球统一按 UTC 日期生成初始棋盘和候选方块序列。北京时间 08:00 更新。20 步完成，可重试 |
+| 群岛闯关 | 9 关，每关 22 步，达标后解锁下一关。爆破不消耗步数 |
+
+收集 8 项成就，累计获得 1、3、6 项时分别解锁新主题。音效与震动可以单独开关。震动需要设备和浏览器支持。各模式独立存档，通关、成就和历史最高分不会因撤回而取消。
+
+## 安装与离线
+
+在支持安装的浏览器中打开在线版，首次联网加载后从设置或浏览器菜单安装。iOS 用户可用 Safari 的分享菜单添加到主屏幕。安装后断网可玩，离线版与其他设备不自动同步。直接打开本地 HTML 不需要安装。
+
+## 每日全球榜
+
+完赛后点击全球榜，可自愿通过 GitHub 发布预填的公开 Issue。提交前请确认愿意公开用户名和落子记录。无需在游戏输入密码或令牌，游戏本身不会代发成绩。公开记录会出现在本仓库 Issues 中。
+
+查看时，从 GitHub API 读取当日更新的最近 500 条记录，筛选当天创建且标题符合日期的 Issue，逐步回放并按每个账号的最高有效分显示前 20 名。提交后可能需要稍后再刷新。公共接口有访问限额。回放只能验证走法是否合法，无法识别复制的走法或脚本玩家。本榜仅供娱乐。
+
+## Controls
+
+Play offline by opening index.html. Drag a piece or select it and tap its top-left anchor. Complete rows or columns, then use four stars to clear a 3 × 3 area. Daily scores are shared only if you submit a public GitHub issue.
 
 ## 运行
 
 解压后用 Edge、Chrome 或 Firefox 打开 index.html。Windows 上可直接双击。只复制这个文件也能玩。若手机文件管理器只显示源码，请选择用浏览器打开。
 
 - 鼠标拖动，或先点选方块，再点棋盘上对应的左上角。
+- 拖动时绿色描边表示将消除的行列，红色虚线表示无法放置。每次发牌保证存在至少一种用完三块的方式，需要自行选择顺序和位置。
 - 填满整行或整列即可消除，不限颜色。用完三个方块自动补充。
 - 每格 5 分，消除奖励为 50 × 同时消除线数的平方 × 当前连击次数。
 - 初始一星，每消一线增加一星。四星可使用一次 3 × 3 爆破。每局可撤回一次。
