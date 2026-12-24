@@ -1,0 +1,49 @@
+name: Jelly Island Pages
+on:
+  push:
+    branches: [main]
+  issues:
+    types: [opened, edited, deleted, transferred]
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: jelly-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.event_name != 'issues' || startsWith(github.event.issue.title, 'Jelly Daily v2 ') || startsWith(github.event.changes.title.from, 'Jelly Daily v2 ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: node --test tests/game.test.cjs
+      - run: mkdir _site && cp index.html manifest.webmanifest icon-*.png sw.js LICENSE _site/
+      - run: node scripts/snapshot.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

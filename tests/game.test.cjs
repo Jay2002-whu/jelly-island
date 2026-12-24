@@ -9,7 +9,7 @@ const source = html.split('<script>')[1].split('</script>')[0];
 function game() {
   const element = () => ({style:{}, appendChild:element});
   const context = vm.createContext({
-    document:{getElementById:element,createElement:element},window:{},
+    Date:class extends Date {constructor(){super("2026-12-24T10:00:00Z")}},document:{getElementById:element,createElement:element},window:{},
     localStorage:{getItem(k){return this[k]},setItem(k,v){this[k]=v},removeItem(k){delete this[k]}}
   });
   const run = code => vm.runInContext(code, context);

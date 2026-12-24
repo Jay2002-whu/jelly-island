@@ -249,17 +249,28 @@ async function ranking(){
  const d=today(),r=profile.daily,repo='Jay2002-whu/jelly-island',title='Jelly Daily v2 '+d;
  const canShare=r?.day===d&&verify(d,r.trace)===r.score;
  const url='https://github.com/'+repo+'/issues/new?title='+encodeURIComponent(title)+'&body='+encodeURIComponent(JSON.stringify(r?.trace||[]));
- panel('每日全球榜','<p>'+d+' · UTC 零点换题<br>20 步完赛后可提交今日最佳成绩。</p>'+
+ panel('每日全球榜','<p>'+d+' · UTC 零点换题<br>20 步完赛可提交最佳成绩，榜单更新需几分钟。</p>'+
  (canShare?'<a target="_blank" rel="noopener noreferrer" href="'+url+'">提交 '+r.score+' 分 ↗</a><small>需登录 GitHub。确认发布 Issue 后，用户名和落子记录将公开。请勿重复提交同一成绩。</small>':'')+
  '<ol id="ranks">正在核验对局…</ol><button id="dailyPlay">进入每日挑战</button>');
  $('dailyPlay').onclick=()=>switchTo('daily');
  const list=$('ranks'),scores=new Map();
  try{
-  let page=1,rows;
+  let page=1,rows,snapshot=null;
+  if(location.protocol==='https:'){
+   try{
+     const response=await fetch('./scores.json',{cache:'no-store',signal:globalThis.AbortSignal?.timeout?.(6000)});
+     if(response.ok){
+       const data=await response.json();
+       if(Array.isArray(data.records))snapshot=data.day===d?data.records:[];
+     }
+   }catch{}
+  }
   do{
+   if(snapshot)rows=snapshot;else{
    const res=await fetch('https://api.github.com/repos/'+repo+'/issues?state=all&sort=created&direction=desc&since='+d+'T00:00:00Z&per_page=100&page='+page,{credentials:'omit',signal:globalThis.AbortSignal?.timeout?.(12000)});
    if(!res.ok)throw Error(String(res.status));
    rows=await res.json();
+   }
    for(const item of rows){
     if(!list.isConnected)return;
     if(item.title!==title||item.pull_request||!item.created_at.startsWith(d)||!item.body||item.body.length>180)continue;
@@ -269,12 +280,12 @@ async function ranking(){
     await new Promise(resolve=>setTimeout(resolve,0));
    }
    page++;
-  }while(rows.length===100&&page<=5);
+  }while(!snapshot&&rows.length===100&&page<=5);
   list.textContent=scores.size?'':'今天还没有通过核验的成绩';
   for(const [name,points] of [...scores].sort((a,b)=>b[1]-a[1]).slice(0,20)){
     const li=document.createElement('li');li.textContent=name+' · '+points+' 分';list.appendChild(li)
   }
-  if(rows.length===100)list.append('仅统计最近 500 条记录');
+  if(!snapshot&&rows.length===100)list.append('仅统计最近 500 条记录');
  }catch(error){
   list.textContent='暂时无法读取 GitHub 榜单'+(/^\d{3}$/.test(error.message)?'（HTTP '+error.message+'）':'')+'。请稍后重试。';
   const a=document.createElement('a');
