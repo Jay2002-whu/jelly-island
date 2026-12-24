@@ -4,6 +4,8 @@ on:
     branches: [main]
   issues:
     types: [opened, edited, deleted, transferred]
+  schedule:
+    - cron: '5 0 * * *'
   workflow_dispatch:
 permissions: {}
 concurrency:
