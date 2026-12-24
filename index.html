@@ -38,8 +38,8 @@ nav{background:#33758b23;padding:4px;border-radius:17px}
 nav button,.tools button{flex:1;font-size:14px;padding:7px 0;background:transparent;box-shadow:none}
 nav [aria-pressed=true]{background:#fffef2;box-shadow:0 2px 5px #16495821}
 .tools button{font-size:13px;background:#fff9;border-radius:12px}
-#progress{font-size:13px;background:linear-gradient(90deg,#ffdf7e var(--fill),#ffffff87 var(--fill));border-radius:14px;padding:4px 8px;display:flex;align-items:center;justify-content:center;gap:8px}
-#progress button{padding:2px 9px;font-size:12px;border-radius:10px;background:#215367;color:#fffef2;box-shadow:none}
+#progress{font-size:13px;min-height:28px;background:linear-gradient(90deg,#ffdf7e var(--fill),#ffffff87 var(--fill));border-radius:14px;padding:3px 8px;display:flex;align-items:center;justify-content:center;gap:8px}
+#progress button{padding:1px 9px;line-height:1.3;font-size:12px;border-radius:10px;background:#215367;color:#fffef2;box-shadow:none}
 section{margin:6px 0;padding:0 6px}
 b{font:900 25px system-ui;margin-left:6px;vertical-align:middle}
 #board{display:grid;grid-template-columns:repeat(7,1fr);gap:1%;aspect-ratio:1;background:#fffdf0;border:9px solid #fffdf0;border-radius:6%;box-shadow:0 6px #96c7bb,0 12px 22px #246e7940;touch-action:none;cursor:pointer;position:relative}
@@ -55,7 +55,8 @@ i{display:block;border-radius:25%;background:#dcece6;box-shadow:inset 0 3px #bad
 .shape{display:grid;gap:2px;pointer-events:none}
 .shape i{box-shadow:inset 0 -3px #43205227,inset 0 2px #fff6}
 #float{position:fixed;z-index:9;pointer-events:none;transform:translate(-50%,-50%);filter:drop-shadow(0 8px 14px #1d4d5845);display:none}
-#hint{font-size:14px;margin:11px 0 0;min-height:21px}
+#hint{font-size:14px;margin:11px 0 0;min-height:24px;display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
+#hint button{padding:2px 10px;font-size:12px;border-radius:10px;box-shadow:0 2px #a3c9bb}
 footer button{font-size:14px}
 #power{color:#86521a;background:#fff7cb;box-shadow:0 4px #e8bc68}
 #power span{color:#ffae00;font-size:18px;letter-spacing:2px}
@@ -82,7 +83,7 @@ dialog a{color:#006464}
 #board i.blocked{outline:2px dashed #ca3556;outline-offset:-3px}
 #board i.ghost{opacity:.68}
 #board i.blast{outline:2px solid orange;outline-offset:-2px}
-@media(max-height:760px){main{padding:5px 0}nav,.tools{margin:6px 0}#hint{margin-top:7px}#tray{margin:11px 0 8px}header button{height:32px;width:32px}section b{font-size:21px}#progress{padding:2px 6px}}
+@media(max-height:760px){main{padding:5px 0}nav,.tools{margin:6px 0}#hint{margin-top:7px}#tray{margin:11px 0 8px}header button{height:32px;width:32px}section b{font-size:21px}#progress{min-height:24px;padding:2px 6px}}
 @media(max-width:360px){footer button{padding:8px;font-size:13px}}
 @media(prefers-reduced-motion:reduce){#pop{display:none}}
 </style>
@@ -177,7 +178,7 @@ function feedback(strength){
    if(Ctx){
     audioCtx??=new Ctx();
     if(audioCtx.state==='suspended')audioCtx.resume();
-    const t=audioCtx.currentTime;
+    const t=audioCtx.currentTime+.01;
     if(strength===1)tone(audioCtx,250,t,.075,.14,'sine',410);
     else if(strength===4)[587.3,784,987.8,1174.7].forEach((f,i)=>tone(audioCtx,f,t+i*.045,.17,.16,'triangle'));
     else{
@@ -231,7 +232,7 @@ function collection(){
 }
 function settings(){
  const vibe=typeof navigator.vibrate==='function';
- panel('玩法与设置','<p>拖动方块（触屏自动上浮不挡视线），或先选方块再点棋盘落点。电脑支持 1/2/3 选块、方向键与回车落子、B 爆破、Z 撤回。四星可清除 3 × 3 区域，每局可撤回一次。</p><button id="sound">音效 · '+(profile.sound?'开':'关')+'</button><button id="vibe" '+(vibe?'':'disabled')+'>震动 · '+(vibe?profile.haptic?'开':'关':'不支持')+'</button><h3>安装到桌面</h3>'+(installEvent?'<button id="install">安装游戏</button>':'<p>用浏览器打开在线版，从菜单选择安装应用，或在 Safari 分享菜单中选择「添加到主屏幕」。</p>'));
+ panel('玩法与设置','<p>拖动方块（触屏自动上浮不挡视线，拖回候选槽即可取消），或先选方块再点棋盘落点。电脑支持 1/2/3 选块、方向键与回车落子、B 爆破、Z 撤回。四星可清除 3 × 3 区域，每局可撤回一次。</p><button id="sound">音效 · '+(profile.sound?'开':'关')+'</button><button id="vibe" '+(vibe?'':'disabled')+'>震动 · '+(vibe?profile.haptic?'开':'关':'不支持')+'</button><h3>安装到桌面</h3>'+(installEvent?'<button id="install">安装游戏</button>':'<p>用浏览器打开在线版，从菜单选择安装应用，或在 Safari 分享菜单中选择「添加到主屏幕」。</p>'));
  $('sound').onclick=()=>{profile.sound=!profile.sound;persist();settings();if(profile.sound)feedback(2)};
  $('vibe').onclick=()=>{profile.haptic=!profile.haptic;persist();settings();if(profile.haptic)navigator.vibrate(30)};
  if($('install'))$('install').onclick=async()=>{let e=installEvent;installEvent=null;modal.close();await e.prompt()};
@@ -264,10 +265,12 @@ function finish(forceEnd=false){
  }
  const stuck=!hand.some(can)&&stars<4;
  if(!forceEnd&&!stuck&&steps<limit()){save();return}
+ const completedDaily=daily()&&steps===20;
+ if(won||completedDaily)last=null;
  over=true;save();draw();
  if(won){
   show('第 '+level()+' 关通过！',score+' 分 · 用了 '+steps+' 步',level()<9?'下一关':'经典模式',level()<9?()=>switchTo(String(level()+1)):()=>switchTo('classic'),'再玩一次',start);
- }else if(daily()&&steps===20){
+ }else if(completedDaily){
   award(5);
   if(day===today()&&(!profile.daily||profile.daily.day!==day||score>profile.daily.score))profile.daily={day,score,trace:trace.slice()};
   persist();
@@ -427,10 +430,11 @@ function renderShape(box,p,u){
  box.style.gridTemplateColumns='repeat('+(1+Math.max(...p.a.map(v=>v%7)))+','+u+'px)';
  p.a.forEach(v=>{let el=box.appendChild(document.createElement('i'));paint(el,p.c);el.style.gridArea=(1+Math.floor(v/7))+' / '+(1+v%7);el.style.height=u+'px'});
 }
+const touchLift=1.35;
 function showFloat(e){
  if(!floater||!drag?.moved||pick===null||!hand[pick])return;
  const r0=cells[0].getBoundingClientRect(),d=cells[1].getBoundingClientRect().left-r0.left||38;
- const lift=e.pointerType==='touch'?-1.6*d:0;
+ const lift=e.pointerType==='touch'?-touchLift*d:0;
  if(!drag.drawn){renderShape(floater,hand[pick],Math.round(r0.width*.88));drag.drawn=true;floater.style.display='grid'}
  floater.style.left=e.clientX+'px';
  floater.style.top=(e.clientY+lift)+'px';
@@ -449,7 +453,14 @@ renderShape(shape,p,u);
 $('best').textContent=best;$('score').textContent=score;
 $('power').className=bomb?'on':'';$('power').firstElementChild.textContent='★'.repeat(stars)+'☆'.repeat(4-stars);
 $('undo').disabled=used||!last;$('undo').style.opacity=used||!last ? .52 : 1;
-$('hint').textContent=over?'本局已结束 · 点右上角 ↻ 再来一局':bomb?'点一下棋盘，炸开周围 3 × 3 格':!hand.some(can)?'方块放不下了，试试星星爆破！':pick!=null?'点击棋盘放置，或换一个方块':'拖动方块，填满任意一行或一列即可消除';
+const hint=$('hint');
+if(over){
+ hint.textContent=daily()&&steps===20?'今日挑战已完赛':'本局已结束';
+ if(typeof document.createElement==='function'&&typeof hint.appendChild==='function'){
+  if(daily()&&steps===20){const rb=document.createElement('button');rb.textContent='查看全球榜';rb.onclick=ranking;hint.appendChild(rb)}
+  const nb=document.createElement('button');nb.textContent='再来一局';nb.onclick=start;hint.appendChild(nb);
+ }
+}else hint.textContent=bomb?'点一下棋盘，炸开周围 3 × 3 格':!hand.some(can)?'方块放不下了，试试星星爆破！':pick!=null?'点击棋盘放置，或换一个方块':'拖动方块，填满任意一行或一列即可消除';
 }
 function say(msg){let e=$('pop');e.textContent=msg;e.animate([{opacity:1,transform:'translate(-50%,0) scale(.7)'},{opacity:1,transform:'translate(-50%,-25px) scale(1.1)',offset:.35},{opacity:0,transform:'translate(-50%,-85px)'}],850)}
 function area(n){return g.map((_,i)=>i).filter(i=>Math.abs(i%7-n%7)<=1&&Math.abs((i/7|0)-(n/7|0))<=1)}
@@ -497,16 +508,19 @@ function snapAnchor(n){
 }
 function locate(e){
 let r=cells[0].getBoundingClientRect(),d=cells[1].getBoundingClientRect().left-r.left;
-let lift=drag?.moved&&e.pointerType==='touch'?-1.6*d:0;
-let x=Math.round((e.clientX-r.x-r.width/2)/d),y=Math.round((e.clientY+lift-r.y-r.height/2)/d);
 if(drag?.moved){
+  const tr=tray.getBoundingClientRect?.();
+  if(tr&&tr.height>0&&e.clientY>=tr.top-2) return -1;
+  const lift=e.pointerType==='touch'?-touchLift*d:0;
+  const cx=(e.clientX-r.x-r.width/2)/d, cy=(e.clientY+lift-r.y-r.height/2)/d;
+  if(cx<-.6||cx>6.6||cy<-.6||cy>6.6) return -1;
   const a=hand[pick].a;
   const width=1+Math.max(...a.map(v=>v%7)), height=1+Math.floor(Math.max(...a)/7);
-  if(x<0||x>6||y<0||y>6) return -1;
-  x=Math.max(0,Math.min(7-width,x-Math.floor((width-1)/2)));
-  y=Math.max(0,Math.min(7-height,y-Math.floor((height-1)/2)));
+  const x=Math.max(0,Math.min(7-width,Math.round(cx-(width-1)/2)));
+  const y=Math.max(0,Math.min(7-height,Math.round(cy-(height-1)/2)));
   return y*7+x;
 }
+let x=Math.round((e.clientX-r.x-r.width/2)/d),y=Math.round((e.clientY-r.y-r.height/2)/d);
 return x<0||x>6||y<0||y>6?-1:snapAnchor(y*7+x)}
 function preview(n){
   if(over || n===hover || (!bomb && pick===null)) return;
@@ -538,8 +552,8 @@ if(!drag||drag.id!==e.pointerId)return;
 if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5){drag.moved=true;tray.children[pick]?.classList.add('dragging')}
 if(drag.moved){showFloat(e);preview(locate(e))}
 };
-tray.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;let n=locate(e),ok=drag.moved;drag=null;hideFloat();if(ok)move(n);else draw()};
-tray.onpointercancel=()=>{drag=null;hideFloat();draw()};
+tray.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;let n=locate(e),ok=drag.moved;drag=null;hideFloat();if(ok&&n>=0)move(n);else{grid();draw()}};
+tray.onpointercancel=()=>{drag=null;hideFloat();grid();draw()};
 board.onpointermove=e=>preview(locate(e));board.onpointerleave=()=>preview(-1);board.onclick=e=>{if(!drag)move(locate(e))};
 $('power').onclick=()=>{if(drag||over)return;if(stars<4){$('hint').textContent='每消一行或一列得一星，还差 '+(4-stars)+' 星';return}bomb=!bomb;pick=null;draw()};
 function undo(){if(drag||!last||used)return;({g,hand,stars,score,combo,steps=0,seed=0,trace=[]}=last);used=true;bomb=over=false;passed=Boolean(level()&&score>=goals[level()-1]);pick=null;last=null;draw();save()}
@@ -553,18 +567,18 @@ function show(title,info,yes,fn,no='',back=()=>{},extra='',extraFn=()=>{}){
  if(!modal.open)modal.showModal();
 }
 function onKey(e){
- if(modal.open||drag||e.metaKey||e.altKey)return;
+ if(modal.open||drag||e.altKey)return;
  if(e.key==='z'||e.key==='Z'){e.preventDefault();undo();return}
- if(over)return;
- if(e.key>='1'&&e.key<='3'){const k=+e.key-1;if(hand[k]){pick=k;bomb=false;draw();preview(hover>=0?hover:24)}return}
- if(e.key==='b'||e.key==='B'){e.preventDefault();$('power').onclick();return}
+ if(e.ctrlKey||e.metaKey||over)return;
+ if(e.key>='1'&&e.key<='3'){const k=+e.key-1;if(hand[k]){e.preventDefault();document.activeElement?.blur?.();pick=k;bomb=false;draw();preview(hover>=0?hover:24)}return}
+ if(e.key==='b'||e.key==='B'){e.preventDefault();document.activeElement?.blur?.();$('power').onclick();return}
  if(pick===null&&!bomb)return;
  const cur=hover>=0?hover:24,dirs={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7};
  if(e.key in dirs){
-  e.preventDefault();
+  e.preventDefault();document.activeElement?.blur?.();
   const nx=cur%7+(e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0),ny=(cur/7|0)+(e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0);
   if(nx>=0&&nx<7&&ny>=0&&ny<7)preview(ny*7+nx);
- }else if(e.key==='Enter'||e.key===' '){e.preventDefault();if(hover>=0)move(hover)}
+ }else if(e.key==='Enter'&&hover>=0&&document.activeElement?.tagName!=='BUTTON'){e.preventDefault();move(hover)}
 }
 function initUI(){
 $('help').onclick=settings;

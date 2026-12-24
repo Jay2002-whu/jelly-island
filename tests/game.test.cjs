@@ -51,10 +51,11 @@ test('new pieces after using all three',()=>{
   const r=game();
   assert.equal(r('pick=0;move(2);pick=1;move(38);pick=2;move(2);hand.every(Boolean)'),true);
 });
-test('game over and undo recovery',()=>{
+test('game over preserves single undo rescue, while victory locks undo',()=>{
   const r=game();
   assert.equal(r('g.fill(1);for(let j=0;j<7;j++)g[8*j]=0;g[1]=0;hand=[make("0",1),make("012",2),null];pick=0;move(1);over'),true);
   assert.equal(r('undo();over'),false);
+  assert.equal(r("mode='1';start();pick=0;move(2);score=300;finish(true);over&&last===null"),true);
 });
 test('reject a deal with no three-piece solution even if one piece fits',()=>{
   const r=game();
@@ -69,12 +70,17 @@ test('search allows line clearing between moves and preserves board',()=>{
   assert.equal(r("playable(g,[make('012',1),make('0',2),make('07e',3)])"),true);
   assert.equal(r("before===g.join('')"),true);
 });
-test('touch drag lifts above finger to reach last row and rejects drops outside board',()=>{
+test('touch drag lifts above finger, centers even 2x2 pieces symmetrically, and cancels inside tray',()=>{
   const r=game();
-  r("cells.forEach((e,i)=>e.getBoundingClientRect=()=>({left:i*40,x:0,y:0,width:40,height:40}));drag={moved:true};pick=0");
+  r("cells.forEach((e,i)=>e.getBoundingClientRect=()=>({left:i*40,x:0,y:0,width:40,height:40}));tray.getBoundingClientRect=()=>({top:340,height:80});drag={moved:true};pick=0");
   assert.equal(r("locate({clientX:100,clientY:260,pointerType:'mouse'})"),43);
-  assert.equal(r("locate({clientX:100,clientY:324,pointerType:'touch'})"),43);
-  assert.equal(r("locate({clientX:100,clientY:373,pointerType:'touch'})"),-1);
+  assert.equal(r("locate({clientX:100,clientY:314,pointerType:'touch'})"),43);
+  // Dragging back into the tray must cancel (-1), never drop onto row 6!
+  assert.equal(r("locate({clientX:100,clientY:345,pointerType:'touch'})"),-1);
+  // Even 2x2 square ('0178' = hand[1]) centered at col 2.5 (clientX = 20 + 2.5*40 = 120) lands on col 2..3 without half-cell jump
+  r("pick=1");
+  assert.equal(r("locate({clientX:119,clientY:120,pointerType:'mouse'})"),16);
+  assert.equal(r("locate({clientX:121,clientY:120,pointerType:'mouse'})"),16);
 });
 test('tap anchor snaps 178 corner piece when top-left cell is occupied',()=>{
   const r=game();
@@ -99,7 +105,7 @@ test('mode saves are independent; undo restores RNG and trace',()=>{
  assert.equal(r('pick=2;move(2);JSON.stringify(hand)===expected'),true);
  assert.equal(r("mode='classic';restore();score"),65);
 });
-test('daily final scores are reproducible, board stays visible on ranking, and summary formats cleanly',()=>{
+test('daily final scores are reproducible, lock post-finish undo, and format summary cleanly',()=>{
  const r=game();
  const result=r(`
  mode='daily';start();
@@ -115,7 +121,7 @@ test('daily final scores are reproducible, board stays visible on ranking, and s
    }
    pick=selected[0];move(selected[1]);
  }
- steps===20&&over&&verify(day,trace)===score&&profile.daily.score===score&&dailySummary().includes(String(score))
+ steps===20&&over&&last===null&&verify(day,trace)===score&&profile.daily.score===score&&dailySummary().includes(String(score))
  `);
  assert.ok(result);
  assert.equal(r('verify(day,[196,...trace])'),-1);
