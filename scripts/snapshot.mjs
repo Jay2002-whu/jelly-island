@@ -1,5 +1,11 @@
 // Publish only replay data and public usernames. Issue content is never executed.
-import { writeFile } from 'node:fs/promises';
+import {runInNewContext} from 'node:vm';
+import { readFile, writeFile } from 'node:fs/promises';
+// Load only the checked-in game, with UI initialization disabled. Issue data stays JSON.
+const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
+const source=html.split('<script>')[1].split('</script>')[0];
+const element=()=>({appendChild:element});
+const verify=runInNewContext(source+'\nverify',{document:{getElementById:element,createElement:element}});
 const day = new Date().toISOString().slice(0,10);
 const records=[];
 for(let page=1;page<=5;page++){
@@ -13,6 +19,7 @@ for(let page=1;page<=5;page++){
     let actions;
     try{actions=JSON.parse(i.body)}catch{continue}
     if(!Array.isArray(actions)||actions.length<20||actions.length>27||!actions.every(n=>Number.isInteger(n)&&n>=0&&n<196))continue;
+    if(verify(day,actions)<=0)continue;
     records.push({user:{login:i.user.login},body:JSON.stringify(actions),created_at:i.created_at,title:i.title});
   }
   if(items.length<100)break;

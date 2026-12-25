@@ -119,7 +119,20 @@ const goals=[300,500,700,950,1200,1550,1750,1900,2200];
 const today=()=>new Date().toISOString().slice(0,10);
 const key='jelly-progress-2';
 let profile={wins:0,awards:[],skin:0,sound:true,haptic:true,records:{},daily:null};
-try{Object.assign(profile,JSON.parse(localStorage.getItem(key)))}catch{}
+const count=x=>Number.isSafeInteger(x)&&x>=0;
+try{
+ const data=JSON.parse(localStorage.getItem(key));
+ if(data){
+  if(count(data.wins)&&data.wins<=goals.length)profile.wins=data.wins;
+  if(Array.isArray(data.awards))profile.awards=[...new Set(data.awards.filter(i=>count(i)&&i<8))];
+  if(count(data.skin)&&data.skin<4)profile.skin=data.skin;
+  for(const k of ['sound','haptic'])if(typeof data[k]==='boolean')profile[k]=data[k];
+  if(data.records&&typeof data.records==='object'&&!Array.isArray(data.records))
+   profile.records=Object.fromEntries(Object.entries(data.records).filter(([,v])=>count(v)));
+  const r=data.daily;
+  if(r?.day===today()&&count(r.score)&&Array.isArray(r.trace))profile.daily=r;
+ }
+}catch{}
 let mode='classic',day=today(),steps=0,trace=[],seed=0,installEvent=null;
 function persist(){try{localStorage.setItem(key,JSON.stringify(profile))}catch{}}
 const daily=()=>mode==='daily', level=()=>Number(mode)||0;
@@ -254,7 +267,8 @@ async function copyReport(){
  try{
   if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(text);
   else{
-   const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();
+   const ta=document.createElement('textarea');ta.value=text;(modal.open?modal:document.body).appendChild(ta);
+   try{ta.select();if(!document.execCommand('copy'))throw Error('Copy rejected')}finally{ta.remove()}
   }
   notify('📋 战报已复制，快去分享吧');
  }catch{notify('复制失败，请手动截图分享')}
@@ -411,7 +425,6 @@ function save(){
   } catch {}
 }
 function validTurn(t){
-  const count=x=>Number.isSafeInteger(x)&&x>=0;
   return t && Array.isArray(t.g) && t.g.length===49 && t.g.every(c=>count(c)&&c<=5)
     && !completed(t.g).length && count(t.stars) && t.stars<=4 && count(t.combo) && count(t.score)
     && Array.isArray(t.hand) && t.hand.length===3 && t.hand.some(Boolean)
@@ -423,9 +436,11 @@ function restore(){
   try {
     const state=JSON.parse(localStorage.getItem(slot()));
     if(!validTurn(state) || typeof state.used!=='boolean') return start();
-    if(mode!=='classic' && (daily()&&state.day!==day || !Number.isInteger(state.steps)||state.steps<0||state.steps>=limit()||!Number.isInteger(state.seed)||!Array.isArray(state.trace)))return start();
-    steps=state.steps||0;seed=state.seed||0;trace=state.trace||[];
-    if(!validTurn(state.last)) state.last=null;
+    const validMeta=t=>count(t.steps)&&t.steps<limit()&&count(t.seed)&&t.seed<=0xffffffff&&Array.isArray(t.trace);
+    if(mode!=='classic'&&((daily()&&state.day!==day)||!validMeta(state)))return start();
+    steps=count(state.steps)?state.steps:0;seed=state.seed||0;trace=daily()?state.trace:[];
+    if(!validTurn(state.last)||(!validMeta(state.last)&&mode!=='classic'))state.last=null;
+    if(state.last&&!daily())state.last.trace=[];
     ({g,hand,stars,score,combo,last,used}=state);
     bomb=over=false;
     passed=Boolean(level()&&score>=goals[level()-1]);
@@ -439,10 +454,17 @@ function renderShape(box,p,u){
  p.a.forEach(v=>{let el=box.appendChild(document.createElement('i'));paint(el,p.c);el.style.gridArea=(1+Math.floor(v/7))+' / '+(1+v%7);el.style.height=u+'px'});
 }
 const touchLift=1.35;
+// Keep the bottom cell center reachable before the tray cancellation boundary.
+function dragLift(e,r,d){
+ if(e.pointerType!=='touch')return 0;
+ const tr=tray.getBoundingClientRect?.();
+ const room=tr?.height>0?tr.top-4-(r.y+r.height/2+6*d):Infinity;
+ return -Math.max(0,Math.min(touchLift*d,room));
+}
 function showFloat(e){
  if(!floater||!drag?.moved||pick===null||!hand[pick])return;
  const r0=cells[0].getBoundingClientRect(),d=cells[1].getBoundingClientRect().left-r0.left||38;
- const lift=e.pointerType==='touch'?-touchLift*d:0;
+ const lift=dragLift(e,r0,d);
  if(!drag.drawn){renderShape(floater,hand[pick],Math.round(r0.width*.88));drag.drawn=true;floater.style.display='grid'}
  floater.style.left=e.clientX+'px';
  floater.style.top=(e.clientY+lift)+'px';
@@ -471,7 +493,7 @@ if(over){
 }else hint.textContent=bomb?'点一下棋盘，炸开周围 3 × 3 格':!hand.some(can)?'方块放不下了，试试星星爆破！':pick!=null?'点击棋盘放置，或换一个方块':'拖动方块，填满任意一行或一列即可消除';
 }
 function say(msg){let e=$('pop');e.textContent=msg;e.animate([{opacity:1,transform:'translate(-50%,0) scale(.7)'},{opacity:1,transform:'translate(-50%,-25px) scale(1.1)',offset:.35},{opacity:0,transform:'translate(-50%,-85px)'}],850)}
-function area(n){return g.map((_,i)=>i).filter(i=>Math.abs(i%7-n%7)<=1&&Math.abs((i/7|0)-(n/7|0))<=1)}
+function area(n){return cells.map((_,i)=>i).filter(i=>Math.abs(i%7-n%7)<=1&&Math.abs((i/7|0)-(n/7|0))<=1)}
 function burst(n){
 if(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches){g[n]=0;return}
 const cell=cells[n],clone=cell.cloneNode(false);
@@ -519,7 +541,7 @@ let r=cells[0].getBoundingClientRect(),d=cells[1].getBoundingClientRect().left-r
 if(drag?.moved){
   const tr=tray.getBoundingClientRect?.();
   if(tr&&tr.height>0&&e.clientY>=tr.top-2) return -1;
-  const lift=e.pointerType==='touch'?-touchLift*d:0;
+  const lift=dragLift(e,r,d);
   const cx=(e.clientX-r.x-r.width/2)/d, cy=(e.clientY+lift-r.y-r.height/2)/d;
   if(cx<-.6||cx>6.6||cy<-.6||cy>6.6) return -1;
   const a=hand[pick].a;
@@ -553,7 +575,7 @@ function preview(n){
   for(const line of completed(next)) for(const i of line) cells[i].classList.add('line');
 }
 tray.onpointerdown=e=>{
-let b=e.target.closest('.slot');if(!e.isPrimary||!b||b.disabled||drag||over)return;
+let b=e.target.closest('.slot');if(boardTouch||!e.isPrimary||!b||b.disabled||drag||over)return;
 pick=+b.dataset.k;bomb=false;drag={x:e.clientX,y:e.clientY,id:e.pointerId};tray.setPointerCapture(e.pointerId);draw()};
 tray.onpointermove=e=>{
 if(!drag||drag.id!==e.pointerId)return;
@@ -563,12 +585,12 @@ if(drag.moved){showFloat(e);preview(locate(e))}
 tray.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;let n=locate(e),ok=drag.moved;drag=null;hideFloat();tray.querySelectorAll?.('.dragging')?.forEach?.(el=>el.classList.remove('dragging'));if(ok&&n>=0)move(n);else{grid();draw()}};
 tray.onpointercancel=()=>{drag=null;hideFloat();grid();draw()};
 let boardTouch=0,skipClick=0;
-board.onpointerdown=e=>{if(e.pointerType==='touch'&&!drag&&(bomb||pick!==null)){boardTouch=e.pointerId;board.setPointerCapture?.(e.pointerId);preview(locate(e))}};
+board.onpointerdown=e=>{if(e.pointerType==='touch'&&!boardTouch&&!drag&&(bomb||pick!==null)){boardTouch=e.pointerId;board.setPointerCapture?.(e.pointerId);preview(locate(e))}};
 board.onpointermove=e=>preview(locate(e));
 board.onpointerup=e=>{if(e.pointerType==='touch'&&boardTouch===e.pointerId){boardTouch=0;const n=locate(e);if(n>=0){skipClick=Date.now()+350;move(n)}else preview(-1)}};
-board.onpointercancel=()=>{boardTouch=0;preview(-1)};
+board.onpointercancel=e=>{if(e.pointerId===boardTouch){boardTouch=0;preview(-1)}};
 board.onpointerleave=()=>preview(-1);
-board.onclick=e=>{if(Date.now()<skipClick){skipClick=0;return}if(!drag)move(locate(e))};
+board.onclick=e=>{if(boardTouch)return;if(Date.now()<skipClick){skipClick=0;return}if(!drag)move(locate(e))};
 $('power').onclick=()=>{if(drag||over)return;if(stars<4){$('hint').textContent='每消一行或一列得一星，还差 '+(4-stars)+' 星';return}bomb=!bomb;pick=null;draw()};
 function undo(){if(drag||!last||used)return;({g,hand,stars,score,combo,steps=0,seed=0,trace=[]}=last);used=true;bomb=over=false;passed=Boolean(level()&&score>=goals[level()-1]);pick=null;last=null;draw();save()}
 $('undo').onclick=undo;
@@ -606,6 +628,7 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEven
 window.addEventListener('keydown',onKey);
 if(location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 if(location.protocol==='file:')document.querySelectorAll('link:not([rel=icon])').forEach(e=>e.remove());
+if(profile.daily&&verify(day,profile.daily.trace)!==profile.daily.score)profile.daily=null;
 skin();
 $('reset').onclick=()=>over?start():show('重新开始？','本局进度会清空，最高分保留。','重新开始',start,'继续玩');
 window.onresize=draw;
