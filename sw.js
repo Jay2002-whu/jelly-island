@@ -1,5 +1,5 @@
 const prefix='jelly-island-cache-';
-const cacheName=prefix+'2.1.3';
+const cacheName=prefix+'2.1.4';
 const local=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(cacheName);

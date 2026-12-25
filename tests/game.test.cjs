@@ -6,13 +6,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const source = html.split('<script>')[1].split('</script>')[0];
-function game() {
+function game(savedProfile) {
   const element = () => ({style:{}, classList:{add(){},remove(){}}, appendChild:element, querySelector:element, querySelectorAll:()=>[]});
   const context = vm.createContext({
     Date:class extends Date {constructor(){super("2026-12-24T10:00:00Z")}},
     document:{getElementById:element,createElement:element,body:{style:{},appendChild:element}},
     window:{addEventListener(){}},
-    localStorage:{getItem(k){return this[k]},setItem(k,v){this[k]=v},removeItem(k){delete this[k]}}
+    localStorage:{"jelly-progress-2":JSON.stringify(savedProfile),getItem(k){return this[k]},setItem(k,v){this[k]=v},removeItem(k){delete this[k]}}
   });
   const run = code => vm.runInContext(code, context);
   run(source);
@@ -147,9 +147,8 @@ test('mode saves are independent; undo restores RNG and trace',()=>{
  assert.equal(r('pick=2;move(2);JSON.stringify(hand)===expected'),true);
  assert.equal(r("mode='classic';restore();score"),65);
 });
-test('daily final scores are reproducible, lock post-finish undo, and format summary cleanly',()=>{
- const r=game();
- const result=r(`
+function playDaily(r){
+ r(`
  mode='daily';start();
  let attempt=0;
  while(steps<20&&!over&&attempt++<28){
@@ -163,6 +162,12 @@ test('daily final scores are reproducible, lock post-finish undo, and format sum
    }
    pick=selected[0];move(selected[1]);
  }
+`);
+}
+test('daily final scores are reproducible, lock post-finish undo, and format summary cleanly',()=>{
+ const r=game();
+ playDaily(r);
+ const result=r(`
  steps===20&&over&&last===null&&verify(day,trace)===score&&profile.daily.score===score&&dailySummary().includes(String(score))
  `);
  assert.ok(result);
@@ -194,4 +199,61 @@ test('PWA precache serves stale-while-revalidate and skips external API requests
  handlers.fetch({request:new Request('https://example.org/jelly-island/index.html'),waitUntil(){},respondWith:p=>{served=p}});
  assert.equal((await served).cached,true);
  handlers.fetch({request:new Request('https://api.github.com/'),respondWith:()=>assert.fail('remote API should not be cached')});
+});
+test('bad profile fields and invalid undo metadata do not break future moves',()=>{
+ const r=game({records:null,awards:null,wins:2,skin:'length',sound:false});
+ assert.equal(r('pick=0;move(2);profile.records.classic'),65);
+ assert.equal(r('profile.wins===2&&!profile.sound&&profile.skin===0'),true);
+ assert.equal(r("mode='1';start();pick=0;move(g.findIndex((_,n)=>fit(hand[0],n)));last.trace={};save();restore();last"),null);
+});
+test('touch drag reaches all seven rows without entering the tray',()=>{
+ const r=game();
+ r("cells.forEach((e,i)=>e.getBoundingClientRect=()=>({left:i*60,x:0,y:0,width:56,height:56}));tray.getBoundingClientRect=()=>({top:434,height:80});drag={moved:true};pick=0");
+ for(let i=0;i<7;i++)assert.equal(r("locate({clientX:90,clientY:"+(70+i*60)+",pointerType:'touch'})"),i*7);
+ assert.equal(r("locate({clientX:90,clientY:435,pointerType:'touch'})"),-1);
+});
+test('copy fallback targets the active dialog and reports a rejected command',async()=>{
+ const r=game();
+ await r(`
+ let message='',attached=false,removed=false;
+ profile.daily={day,score:20,trace:[]};notify=m=>message=m;
+ globalThis.navigator={};modal.open=true;modal.appendChild=()=>attached=true;
+ document.createElement=()=>({select(){},remove(){removed=true}});
+ document.execCommand=()=>false;copyReport()
+ `);
+ assert.ok(r("attached&&removed&&message.includes('失败')"));
+});
+test('snapshot publishes only a legal replay, including blasts',()=>{
+ const r=game();
+ playDaily(r);
+ const trace=r('JSON.stringify(trace)');
+ assert.ok(JSON.parse(trace).some(a=>a>=147));
+ const cwd=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'snapshot-'));
+ try{
+  fs.mkdirSync(path.join(cwd,'_site'));
+  const script=`
+   global.Date=class extends Date{constructor(){super('2026-12-24T10:00:00Z')}};
+   const row={user:{login:'player'},title:'Jelly Daily v2 2026-12-24',created_at:'2026-12-24T09:00:00Z'};
+   global.fetch=async()=>Response.json([Array(20).fill(0),${trace}].map(actions=>({...row,body:JSON.stringify(actions)})));
+   await import('${require('node:url').pathToFileURL(path.join(__dirname,'../scripts/snapshot.mjs'))}');
+  `;
+  require('node:child_process').execFileSync(process.execPath,['--input-type=module','-e',script],{cwd});
+  const snapshot=JSON.parse(fs.readFileSync(path.join(cwd,'_site/scores.json')));
+  assert.deepEqual(snapshot.records.map(i=>i.body),[trace]);
+ }finally{fs.rmSync(cwd,{recursive:true,force:true})}
+});
+test('a second touch cannot steal or cancel the first board gesture',()=>{
+ const r=game();
+ assert.ok(r(`
+ cells.forEach((e,i)=>e.getBoundingClientRect=()=>({left:i*40,x:0,y:0,width:40,height:40}));
+ pick=0;
+ const finger={pointerType:'touch',pointerId:1,clientX:100,clientY:20};
+ board.onpointerdown(finger);
+ board.onpointerdown({...finger,pointerId:2});
+ board.onpointercancel({pointerId:2});
+ board.onclick(finger);
+ const pending=boardTouch===1&&steps===0;
+ board.onpointerup(finger);
+ pending&&score===65&&steps===1
+ `));
 });
